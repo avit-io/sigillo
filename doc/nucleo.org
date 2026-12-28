@@ -121,9 +121,13 @@ ogni espressione ha un tipo che si ricava da sola.  L'unica eccezione
 è ~lam~, che si controlla contro un ~Pi~ atteso, e ~the~ serve solo a
 dare quel tipo a un ~lam~ scritto dove nessuno lo aspetta.
 
-Le definizioni sono trasparenti e non ricorsive: un nome non può
-comparire nella propria definizione.  La ricorsione passa solo dagli
-eliminatori, quindi ogni programma termina per costruzione.
+Un nome promesso da ~claim~ non si può usare finché non è definito.
+Quindi non ci sono assiomi, e un nome non può comparire nella propria
+definizione.  Le definizioni sono trasparenti.  La ricorsione passa
+solo dagli eliminatori, quindi ogni programma termina per costruzione.
+
+Un eliminatore si scrive applicato almeno fino al motivo: da solo non
+ha un tipo, perché il suo livello si legge dal motivo.
 
 Il lettore di Emacs Lisp legge ~nil~ come lista vuota.  Per questo
 ~nil~ e ~t~ non sono nomi ammessi, e la lista vuota del preludio si
@@ -192,31 +196,36 @@ ricorsione.  Le variabili di livello sono ammesse solo nei sigilli.
 ** Che cosa controlla il sigillo
 
 Il controllo è sintattico e segue lo schema di Dybjer per le famiglie
-induttive, ristretto in v0 alla ricorsione diretta.
+induttive, ristretto in v0 alla ricorsione diretta.  I passi sono sei,
+nello stesso ordine di ~lisp/sigillo-seal.el~.
 
-1. /Intestazione/: il tipo di ~T~ è un ~Pi~ che finisce in un
-   universo.  I suoi argomenti iniziali che ogni costruttore lascia
-   generici sono i parametri, gli altri sono gli indici.
-2. /intro/: il tipo di ~c~ è un ~Pi~ sui parametri e sugli argomenti,
-   e finisce in ~T~ applicato ai parametri e a indici qualunque.  Il
-   tipo di un argomento non nomina ~T~, oppure è ~T~ applicato ai
-   parametri.
-3. /elim/: il tipo scritto coincide, a meno di rinomina, con quello
-   generato.  Gli argomenti sono, nell'ordine: parametri, indici,
-   bersaglio, motivo, un caso per costruttore.  Il caso di un
-   costruttore è un ~Pi~ sui suoi argomenti, seguito da una freccia
-   dal motivo applicato a ogni argomento ricorsivo, e finisce nel
-   motivo applicato al costruttore.
-4. /compute/: le righe coincidono con quelle generate, una per
-   costruttore, con le chiamate ricorsive al posto delle ipotesi
-   induttive.
+1. /Intestazione/: il tipo di ~T~ è un tipo, ed è un ~Pi~ che finisce
+   in un universo.
+2. /intro/: il tipo di ogni costruttore è un tipo, e finisce in ~T~
+   applicato a tutti i suoi argomenti.
+3. /Parametri e indici/: un parametro è un argomento di ~T~ che ogni
+   costruttore lascia come lo trova.  I parametri sono gli argomenti
+   dal primo fino a dove un costruttore smette di lasciarli stare.  Gli
+   altri sono indici.
+4. /Argomenti/: il tipo di un argomento non nomina ~T~, oppure è ~T~
+   stesso applicato ai parametri.  Ogni argomento e ogni indice sta in
+   un universo non più alto di quello di ~T~.  I parametri sono liberi.
+5. /elim/: il tipo scritto è, a meno di rinomina, quello generato.  Gli
+   argomenti sono, nell'ordine: parametri, indici, bersaglio, motivo,
+   un caso per costruttore.  Il caso di un costruttore è un ~Pi~ sui
+   suoi argomenti, seguito da una freccia dal motivo applicato a ogni
+   argomento ricorsivo, e finisce nel motivo applicato al costruttore.
+6. /compute/: le righe sono quelle generate, una per costruttore, con
+   le chiamate ricorsive al posto delle ipotesi induttive.
 
-Se tutto combacia, i nomi e le uguaglianze entrano nella segnatura.
-Se non combacia, il blocco è rifiutato e l'errore mostra la riga
-attesa accanto a quella scritta.
+Se tutto combacia, i nomi e le uguaglianze entrano nella segnatura
+così come sono scritti nel blocco.  Se non combacia, il blocco è
+rifiutato, l'errore mostra la riga attesa accanto a quella scritta, e
+nella segnatura non resta niente.
 
 Le righe ~compute~ sono le uniche uguaglianze date senza prova, e
-possono stare solo in un sigillo.
+possono stare solo in un sigillo.  Sono anche quelle che il nucleo
+esegue: non c'è altro calcolo sui tipi sigillati.
 
 Il sigillo non controlla la spiegazione del significato, che resta in
 prosa.  Il suo potere logico è quello di una dichiarazione ~data~: la
@@ -307,21 +316,24 @@ verso un universo: ~(Sigma Nat (lam (n) (Id Nat n n)))~.
     (step a tail (ind-List A tail M base step))))
 #+end_src
 
-~Id~ ha un parametro, ~A~, e due indici.  ~refl~ è la sua unica
-introduzione e ~ind-Id~, cioè J, il suo unico eliminatore.
+In ~Id~ i parametri sono due, ~A~ e ~a~: ~refl~ li lascia come li
+trova.  L'altro estremo è un indice, perché ~refl~ lo sceglie.  Quindi
+l'eliminatore che le introduzioni giustificano è J da un punto: il
+motivo prende l'altro estremo e la prova, e il caso è un solo valore.
 
 #+begin_src lisp
 (seal Id (Pi (A U) (-> A A U))
   (intro refl (Pi (A U) (a A) (Id A a a)))
   (elim ind-Id
-    (Pi (A U) (a A) (b A)
+    (Pi (A U) (a A)
+        (b A)
         (p (Id A a b))
-        (M (Pi (x A) (y A) (-> (Id A x y) (U i))))
-        (base (Pi (x A) (M x x (refl A x))))
-      (M a b p)))
-  (compute (M a a (refl A a))
+        (M (Pi (y A) (-> (Id A a y) (U i))))
+        (base (M a (refl A a)))
+      (M b p)))
+  (compute (M a (refl A a))
     (ind-Id A a a (refl A a) M base)
-    (base a)))
+    base))
 #+end_src
 
 Le proiezioni di ~Sigma~, la ricorsione semplice e l'analisi per casi
@@ -331,8 +343,8 @@ non sono incorporate: si definiscono con ~ind-Sigma~, ~ind-Nat~ e
 * Esempi
 
 Quattro definizioni mostrano tutto il nucleo: ricorsione, uso di ~Id~,
-induzione ed eliminazione verso un universo.  Sono scritte a mano e
-non ancora eseguite, perché il nucleo non esiste.
+induzione ed eliminazione verso un universo.  Sono quelle di
+~tests/esempi.sigillo~, e i test le eseguono.
 
 ** Ricorsione
 
@@ -350,8 +362,8 @@ non ancora eseguite, perché il nucleo non esiste.
 
 ** Uso di Id
 
-Il motivo di ~ind-Id~ prende entrambi gli estremi e la prova.  L'unico
-caso copre ~refl~.
+Il motivo di ~ind-Id~ prende l'altro estremo e la prova.  L'unico caso
+copre ~refl~.
 
 #+begin_src lisp
 (claim cong-succ
@@ -360,8 +372,8 @@ caso copre ~refl~.
 (define cong-succ
   (lam (a b p)
     (ind-Id Nat a b p
-      (lam (x y q) (Id Nat (succ x) (succ y)))
-      (lam (x) (refl Nat (succ x))))))
+      (lam (y q) (Id Nat (succ a) (succ y)))
+      (refl Nat (succ a)))))
 #+end_src
 
 ** Induzione
@@ -399,8 +411,8 @@ in cui serve il secondo universo.
 (define zero-not-succ
   (lam (n p)
     ((ind-Id Nat zero (succ n) p
-       (lam (x y q) (-> (is-zero x) (is-zero y)))
-       (lam (x d) d))
+       (lam (y q) (-> (is-zero zero) (is-zero y)))
+       (lam (d) d))
      star)))
 #+end_src
 
@@ -449,11 +461,13 @@ sulla variabile.  Si dimostra in ~Id~, come in ~plus-zero~.
 
 Una regola è un nome, quindi una derivazione è l'espressione stessa.
 ~explain~ la restituisce con il tipo di ogni parte, scritto con ~the~:
-il risultato è ancora un'espressione di Sigillo.
+il risultato è ancora un'espressione di Sigillo.  La testa di
+un'applicazione resta nuda: il suo tipo è la riga che le ha dato il
+nome.
 
 #+begin_src lisp
 (explain (succ zero))
-;; => (the Nat ((the (-> Nat Nat) succ) (the Nat zero)))
+;; => (explained (the Nat (succ (the Nat zero))))
 #+end_src
 
 Quando un ~same~ non è evidente, ~explain~ restituisce le due forme
@@ -467,22 +481,25 @@ normali che non combaciano.
 #+end_src
 
 ~trace~ elenca i passi di valutazione come coppie ~(regola
-risultato)~ e si ferma alla forma canonica.  Qui i passi sono tre: la
+risultato)~ e si ferma alla forma canonica.  Le regole sono ~beta~,
+~(unfold nome)~ per una definizione e ~(compute eliminatore
+costruttore)~ per una riga ~compute~.  Qui i passi sono tre: la
 riga ~compute~ applica il passo, che è una funzione, e due ~beta~ la
 consumano.  La testa finale è ~succ~, e il suo argomento resta non
 valutato.
 
 #+begin_src lisp
 (trace (ind-Nat (succ zero) (lam (k) Nat) zero (lam (k ih) (succ ih))))
-;; => (((compute ind-Nat succ)
-;;      ((lam (k ih) (succ ih))
-;;       zero
-;;       (ind-Nat zero (lam (k) Nat) zero (lam (k ih) (succ ih)))))
-;;     (beta
-;;      ((lam (ih) (succ ih))
-;;       (ind-Nat zero (lam (k) Nat) zero (lam (k ih) (succ ih)))))
-;;     (beta
-;;      (succ (ind-Nat zero (lam (k) Nat) zero (lam (k ih) (succ ih))))))
+;; => (traced
+;;      ((compute ind-Nat succ)
+;;       ((lam (k ih) (succ ih))
+;;        zero
+;;        (ind-Nat zero (lam (k) Nat) zero (lam (k ih) (succ ih)))))
+;;      (beta
+;;       ((lam (ih) (succ ih))
+;;        (ind-Nat zero (lam (k) Nat) zero (lam (k ih) (succ ih)))))
+;;      (beta
+;;       (succ (ind-Nat zero (lam (k) Nat) zero (lam (k ih) (succ ih))))))
 #+end_src
 
 * K e iniettività
@@ -491,9 +508,10 @@ In Sigillo né K né l'iniettività dei costruttori di tipo sono regole,
 e nessuna delle due è derivabile.
 
 - K :: Una prova di ~Id~ si usa solo con ~ind-Id~, il cui motivo
-  prende entrambi gli estremi.  K chiederebbe un eliminatore sui soli
-  cappi ~(Id A x x)~, e lo schema non lo genera da ~refl~.  Il modello
-  a gruppoidi di Hofmann e Streicher mostra che K non segue da J.
+  lascia libero l'altro estremo.  K chiederebbe un eliminatore sui soli
+  cappi ~(Id A a a)~, e lo schema non lo genera da ~refl~: un sigillo
+  che lo dichiara è rifiutato.  Il modello a gruppoidi di Hofmann e
+  Streicher mostra che K non segue da J.
 - Non derivabile non vuol dire falso :: Nella lettura a termini chiusi
   ogni prova chiusa di identità valuta a ~refl~, e lì K vale.  Sigillo
   resta agnostico: non lo afferma e non lo nega.
@@ -511,47 +529,88 @@ che i termini possano usare.
 
 * Il nucleo in Emacs Lisp
 
-Il nucleo è un solo file, ~sigillo-kernel.el~, senza dipendenze oltre
-Emacs e senza stato globale.  È la condizione perché Bottega possa
-fidarsene.
+Il nucleo sono sette file di ~lisp/~, senza dipendenze oltre Emacs e
+senza stato globale.  È la condizione perché Bottega possa fidarsene.
+Si leggono in quest'ordine, e ognuno comincia con un commento che
+dice che cosa fa.
 
-| Funzione                | Ingresso                   | Uscita                                                   |
-|-------------------------+----------------------------+----------------------------------------------------------|
-| ~sigillo-kernel-seal~   | segnatura, blocco ~seal~   | nuova segnatura, oppure il rifiuto con la riga attesa    |
-| ~sigillo-kernel-claim~  | segnatura, termine, tipo   | il termine annotato, oppure il punto in cui si ferma     |
-| ~sigillo-kernel-same~   | segnatura, tipo, due termini | sì, oppure le due forme normali                        |
-| ~sigillo-kernel-trace~  | segnatura, termine         | lista dei passi fino alla forma canonica                 |
+| File                     | Che cosa fa                                                  |
+|--------------------------+--------------------------------------------------------------|
+| ~sigillo-term.el~        | Le sei forme di un termine; nomi liberi e sostituzione       |
+| ~sigillo-signature.el~   | Ciò che è stato detto finora: ogni nome, il suo tipo         |
+| ~sigillo-eval.el~        | Da un termine al suo valore; le righe ~compute~ che girano   |
+| ~sigillo-same.el~        | Quando due valori sono lo stesso; da un valore a un termine  |
+| ~sigillo-check.el~       | Le regole della carta, una clausola per regola               |
+| ~sigillo-judge.el~       | ~claim~, ~define~ e ~same~                                   |
+| ~sigillo-seal.el~        | Quando le regole di un tipo combaciano                       |
 
-- Sei forme di termine :: variabile, nome, universo, ~Pi~, ~lam~,
-  applicazione, più ~the~.  Il nucleo le riceve con le abbreviazioni
-  già espanse.  Il lettore sta in un file a parte, non fidato.
-- Due sole forme che legano :: ~Pi~ e ~lam~.  Sostituzione e confronto
-  a meno di rinomina si scrivono una volta per queste due.
+Attorno al nucleo, senza che gli sia affidato niente:
+
+| File                     | Che cosa fa                                                  |
+|--------------------------+--------------------------------------------------------------|
+| ~sigillo-surface.el~     | Le cinque abbreviazioni, in entrata e in uscita              |
+| ~sigillo-explain.el~     | Un termine, con il tipo di ogni parte                        |
+| ~sigillo-trace.el~       | Verso la forma canonica, un passo alla volta                 |
+| ~sigillo.el~             | I comandi, la lettura di un file, la riga di comando         |
+
+- Sei forme di termine :: variabile o nome, universo, ~Pi~, ~lam~,
+  ~the~, applicazione.  Il nucleo le riceve con le abbreviazioni già
+  espanse, e rifiuta ciò che non ha una di queste forme.
+- Due sole forme che legano :: ~Pi~ e ~lam~.  La sostituzione si scrive
+  una volta per queste due.
 - Segnatura come valore :: Nomi con il loro tipo, righe ~compute~ e
-  definizioni stanno in una lista passata esplicitamente.  Ogni
-  funzione è pura.
-- Fallimento come valore :: Un giudizio non evidente restituisce un
-  valore, non un segnale.
-- Normalizzazione per valutazione :: I valori sono forme canoniche o
-  neutri, ~lam~ diventa una chiusura, il confronto rilegge i valori
-  applicando eta.
+  definizioni stanno in una lista.  Un comando prende una segnatura e
+  ne dà un'altra, e niente cambia sul posto.
+- Rifiuto come valore, al confine :: Dentro il nucleo un giudizio non
+  evidente interrompe il controllo, così le regole si leggono come
+  sulla carta.  Al confine, in ~sigillo.el~, diventa una risposta
+  ~(refused ...)~, e la segnatura resta com'era.
+- Normalizzazione per valutazione :: I valori sono universi, tipi di
+  funzione, funzioni, oppure un nome o una variabile applicati.  Due
+  valori si confrontano dando a entrambi la stessa variabile nuova, ed
+  è anche la regola eta.
+- Due letture delle stesse regole :: Il nucleo valuta tutto in una
+  volta.  ~trace~ valuta in modo pigro, un passo alla volta, sui
+  termini.  Un test tiene che arrivino allo stesso punto.
 - Livelli come numerali :: Non c'è polimorfismo di livello fuori dai
-  sigilli.  Il livello di un motivo si ricava dal suo corpo.
+  sigilli.  Il livello di un motivo si legge dal suo corpo.
 
-Un limite dell'ospite va dichiarato: i termini molto profondi, come i
-numerali unari grandi, toccano ~max-lisp-eval-depth~.  Il nucleo deve
-fallire in modo pulito, non con un errore di Emacs.
+Il codice segue le parti buone di Sinopia: funzioni e valori, nessuna
+macro propria, nessun nome locale riassegnato, niente di distruttivo.
+
+Un limite dell'ospite va dichiarato.  Emacs ferma presto una
+ricorsione: il nucleo si dà spazio, e un numerale unario di ottocento
+~succ~ passa.  Ciò che resta troppo profondo è rifiutato, non lasciato
+a Emacs.
+
+** Come si prova
+
+~make~ compila ~lisp/~ senza avvisi ed esegue i test.
+
+- Il preludio e gli esempi :: ogni sigillo è sigillato, ogni comando va
+  a buon fine.
+- ~tests/cases.txt~ :: che cosa il nucleo accetta, che cosa rifiuta e
+  perché.  Un cambiamento al nucleo comincia da lì, da un caso che è
+  accettato e non deve esserlo.
+- Questo testo :: i sigilli e gli esempi mostrati qui sono quelli dei
+  file che vengono controllati.
+
+Ogni cosa che i casi dicono è stata provata rompendo il nucleo apposta
+e guardando che un caso diventasse rosso: universi, ~Pi~, conversione,
+eta, promesse, positività, grandezza, eliminatore, righe ~compute~.
 
 * Verso Bottega e decisioni aperte
 
 Prima che Bottega possa tradurre i suoi programmi in Sigillo servono
-un'estensione dello schema, una verifica sui livelli e una traduzione.
+due estensioni dello schema, una verifica sui livelli e una
+traduzione.
 Questa sezione viene dalla teoria generale e non è stata verificata
 sul codice di Bottega.
 
 | Che cosa manca                        | Perché serve                                                                                    |
 |---------------------------------------+-------------------------------------------------------------------------------------------------|
 | Costruttori con argomenti funzionali  | Alberi a ramificazione infinita e tipi W                                                        |
+| Ricorsione dentro un altro tipo       | Tipi come ~Rose~, con una ~(List Rose)~ tra gli argomenti                                       |
 | Verifica sui livelli                  | Bottega ha un modulo dei livelli; se usa polimorfismo di livello, i numerali non bastano        |
 | Traduzione da Bottega                 | Ogni ~data~ genera un blocco ~seal~; ogni pattern matching diventa un ~ind-T~ con il suo motivo |
 
@@ -562,7 +621,10 @@ sono quelle di Cockx, Devriese e Piessens.
 ** Decisioni aperte
 
 - [ ] Parametri ripetuti in ogni riga del sigillo, oppure dichiarati
-  una volta nell'intestazione
+  una volta nell'intestazione.  Dichiararli permetterebbe anche di
+  scegliere J con due estremi liberi
+- [ ] Indici in universi più alti del tipo: rifiutati in v0, per
+  prudenza
 - [ ] Parametri espliciti a ogni uso, oppure costruttori controllati
   contro il tipo atteso come in Pie
 - [ ] ~ind-Id~ oppure ~J~ come nome dell'eliminatore di ~Id~

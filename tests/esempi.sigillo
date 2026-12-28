@@ -1,0 +1,53 @@
+;;; esempi.sigillo --- the examples of doc/nucleo.org
+
+;; Recursion.
+(claim plus (-> Nat Nat Nat))
+(define plus
+  (lam (m n)
+    (ind-Nat m
+      (lam (k) Nat)
+      n
+      (lam (k ih) (succ ih)))))
+
+(same Nat (plus (succ zero) (succ zero)) (succ (succ zero)))
+
+;; The use of Id.
+(claim cong-succ
+  (Pi (a Nat) (b Nat)
+    (-> (Id Nat a b) (Id Nat (succ a) (succ b)))))
+(define cong-succ
+  (lam (a b p)
+    (ind-Id Nat a b p
+      (lam (y q) (Id Nat (succ a) (succ y)))
+      (refl Nat (succ a)))))
+
+;; Induction.
+(claim plus-zero
+  (Pi (n Nat) (Id Nat (plus n zero) n)))
+(define plus-zero
+  (lam (n)
+    (ind-Nat n
+      (lam (k) (Id Nat (plus k zero) k))
+      (refl Nat zero)
+      (lam (k ih) (cong-succ (plus k zero) k ih)))))
+
+;; Elimination into a universe.
+(claim is-zero (-> Nat U))
+(define is-zero
+  (lam (n)
+    (ind-Nat n
+      (lam (k) U)
+      Unit
+      (lam (k ih) Empty))))
+
+(claim zero-not-succ
+  (Pi (n Nat) (-> (Id Nat zero (succ n)) Empty)))
+(define zero-not-succ
+  (lam (n p)
+    ((ind-Id Nat zero (succ n) p
+       (lam (y q) (-> (is-zero zero) (is-zero y)))
+       (lam (d) d))
+     star)))
+
+;; A judgment under a hypothesis is a judgment about a lam.
+(same (-> Nat Nat) (lam (n) (plus zero n)) (lam (n) n))

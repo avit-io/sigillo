@@ -44,12 +44,29 @@ applicazione.
 
 ## Stato
 
-Per ora c'è solo la specifica del nucleo v0, in
-[doc/nucleo.org](doc/nucleo.org). Il nucleo in Emacs Lisp non è ancora
-scritto, quindi nessun esempio è stato eseguito.
+La specifica del nucleo v0 è in [doc/nucleo.org](doc/nucleo.org). Il
+nucleo è in [lisp/](lisp/README.md): sette file fidati e quattro
+attorno, in Emacs Lisp senza dipendenze.
+
+```
+make                                  # compila lisp/ ed esegue i test
+make check M=tests/esempi.sigillo     # controlla un file, dopo il preludio
+```
+
+Il preludio è [sigillo/prelude.sigillo](sigillo/prelude.sigillo): sette
+sigilli, nessuno incorporato. Che cosa il nucleo accetta e che cosa
+rifiuta è in [tests/cases.txt](tests/cases.txt).
 
 ## Famiglia
 
-Sigillo è il fratello teorico e didattico di Bottega. Il nucleo sarà
-in Emacs Lisp, piccolo e senza dipendenze, perché possa diventare la
-parte fidata su cui Bottega traduce i suoi programmi.
+Sigillo è il fratello teorico e didattico di Bottega. Il nucleo è
+piccolo e senza dipendenze, perché possa diventare la parte fidata su
+cui Bottega traduce i suoi programmi.
+
+## Licenza
+
+Sigillo è software libero: lo puoi ridistribuire e modificare secondo
+la GNU Lesser General Public License, versione 3 o, a tua scelta, una
+successiva. È distribuito senza alcuna garanzia. Il testo è in
+[COPYING.LESSER](COPYING.LESSER), e in [COPYING](COPYING) c'è quello
+della GNU General Public License, a cui la prima si aggiunge.

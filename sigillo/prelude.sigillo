@@ -1,0 +1,110 @@
+;;; prelude.sigillo --- the seven types that come with Sigillo
+
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
+;; Nothing here is built in: each type is a seal like any other, and the kernel
+;; reads this file as it reads yours.  The text is doc/nucleo.org.
+
+;; The type with no way in.  Its way out has no case to give.
+(seal Empty U
+  (elim ind-Empty
+    (Pi (e Empty)
+        (M (-> Empty (U i)))
+      (M e))))
+
+;; The type with one way in.
+(seal Unit U
+  (intro star Unit)
+  (elim ind-Unit
+    (Pi (u Unit)
+        (M (-> Unit (U i)))
+        (base (M star))
+      (M u)))
+  (compute (M star)
+    (ind-Unit star M base)
+    base))
+
+;; One of two.
+(seal Sum (-> U U U)
+  (intro inl (Pi (A U) (B U) (-> A (Sum A B))))
+  (intro inr (Pi (A U) (B U) (-> B (Sum A B))))
+  (elim ind-Sum
+    (Pi (A U) (B U)
+        (s (Sum A B))
+        (M (-> (Sum A B) (U i)))
+        (left (Pi (a A) (M (inl A B a))))
+        (right (Pi (b B) (M (inr A B b))))
+      (M s)))
+  (compute (M (inl A B a))
+    (ind-Sum A B (inl A B a) M left right)
+    (left a))
+  (compute (M (inr A B b))
+    (ind-Sum A B (inr A B b) M left right)
+    (right b)))
+
+;; Both, where the type of the second may depend on the first.
+(seal Sigma (Pi (A U) (-> (-> A U) U))
+  (intro pair
+    (Pi (A U) (B (-> A U)) (a A) (b (B a))
+      (Sigma A B)))
+  (elim ind-Sigma
+    (Pi (A U) (B (-> A U))
+        (p (Sigma A B))
+        (M (-> (Sigma A B) (U i)))
+        (both (Pi (a A) (b (B a)) (M (pair A B a b))))
+      (M p)))
+  (compute (M (pair A B a b))
+    (ind-Sigma A B (pair A B a b) M both)
+    (both a b)))
+
+;; The natural numbers.
+(seal Nat U
+  (intro zero Nat)
+  (intro succ (-> Nat Nat))
+  (elim ind-Nat
+    (Pi (n Nat)
+        (M (-> Nat (U i)))
+        (base (M zero))
+        (step (Pi (k Nat) (-> (M k) (M (succ k)))))
+      (M n)))
+  (compute (M zero)
+    (ind-Nat zero M base step)
+    base)
+  (compute (M (succ k))
+    (ind-Nat (succ k) M base step)
+    (step k (ind-Nat k M base step))))
+
+;; Lists.
+(seal List (-> U U)
+  (intro null (Pi (A U) (List A)))
+  (intro cons (Pi (A U) (-> A (List A) (List A))))
+  (elim ind-List
+    (Pi (A U)
+        (l (List A))
+        (M (-> (List A) (U i)))
+        (base (M (null A)))
+        (step (Pi (a A) (tail (List A))
+                (-> (M tail) (M (cons A a tail)))))
+      (M l)))
+  (compute (M (null A))
+    (ind-List A (null A) M base step)
+    base)
+  (compute (M (cons A a tail))
+    (ind-List A (cons A a tail) M base step)
+    (step a tail (ind-List A tail M base step))))
+
+;; Identity.  A and a are parameters: refl leaves them as it finds them.  The
+;; other end is an index: refl chooses it.  So the way out is J from a point.
+(seal Id (Pi (A U) (-> A A U))
+  (intro refl (Pi (A U) (a A) (Id A a a)))
+  (elim ind-Id
+    (Pi (A U) (a A)
+        (b A)
+        (p (Id A a b))
+        (M (Pi (y A) (-> (Id A a y) (U i))))
+        (base (M a (refl A a)))
+      (M b p)))
+  (compute (M a (refl A a))
+    (ind-Id A a a (refl A a) M base)
+    base))

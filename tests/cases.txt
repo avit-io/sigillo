@@ -1,0 +1,310 @@
+;;; cases.txt --- what the kernel accepts, what it refuses and why
+
+;; Each case is ("accepts" SOURCE) or ("rejects" SOURCE MESSAGE).  SOURCE is read
+;; after the prelude.  It is accepted when every command goes well and nothing
+;; is left claimed; it is rejected when some answer says MESSAGE.
+;;
+;; A change to the kernel starts here: from a case that is accepted and must
+;; not be.
+
+;;;; The two judgments
+
+("accepts" "(claim two Nat)
+(define two (succ (succ zero)))")
+
+("rejects" "(claim postulate Empty)" "claimed and never defined")
+
+("rejects" "(claim bad Empty)
+(claim worse Empty)
+(define worse bad)" "claimed, but not yet defined")
+
+("rejects" "(claim spin (-> Nat Nat))
+(define spin (lam (n) (spin n)))" "claimed, but not yet defined")
+
+("rejects" "(define orphan zero)" "a define comes after its claim")
+
+("rejects" "(claim zero Nat)" "the name is taken")
+
+("rejects" "(claim wrong Nat)
+(define wrong star)" "expected one type, found another")
+
+("rejects" "(same Nat zero (succ zero))" "not-same")
+
+;; eta
+("accepts" "(same (-> Nat Nat) succ (lam (n) (succ n)))")
+
+;; A lam does not say its type.
+("rejects" "(claim one Nat)
+(define one ((lam (n) n) (succ zero)))" "a lam does not say its type")
+
+("accepts" "(claim one Nat)
+(define one ((the (-> Nat Nat) (lam (n) n)) (succ zero)))")
+
+;;;; Universes
+
+("rejects" "(claim type-in-type U)
+(define type-in-type U)" "expected one type, found another")
+
+;; lift
+("accepts" "(claim n (U 1))
+(define n Nat)")
+
+("accepts" "(claim k (U 2))
+(define k (-> Nat U))")
+
+("rejects" "(claim b U)
+(define b (List U))" "expected one type, found another")
+
+;; A function type is as large as the larger of its two sides.
+("rejects" "(claim small U)
+(define small (-> Nat U))" "expected one type, found another")
+
+("rejects" "(claim small U)
+(define small (-> U Nat))" "expected one type, found another")
+
+("rejects" "(claim X (U i))" "a level variable is written only in a seal")
+
+;;;; Eliminators
+
+("rejects" "(claim e Nat)
+(define e ind-Nat)" "applied at least up to its motive")
+
+;; The level of the motive is read from its body.
+("accepts" "(claim is-one (-> Nat U))
+(define is-one
+  (lam (n)
+    (ind-Nat n
+      (lam (k) U)
+      Empty
+      (lam (k ih) (ind-Nat k (lam (j) U) Unit (lam (j ih2) Empty))))))
+(claim yes (is-one (succ zero)))
+(define yes star)")
+
+;; A motive that is a name, and not a lam.
+("accepts" "(claim constant (-> Nat U))
+(define constant (lam (k) Nat))
+(claim double (-> Nat Nat))
+(define double
+  (lam (n) (ind-Nat n constant zero (lam (k ih) (succ (succ ih))))))
+(same Nat (double (succ (succ zero))) (succ (succ (succ (succ zero)))))")
+
+("rejects" "(claim wrong (-> Nat Nat))
+(define wrong
+  (lam (n) (ind-Nat n (lam (k) Nat) star (lam (k ih) ih))))" "expected one type, found another")
+
+;; The way out of Empty gives anything.
+("accepts" "(claim absurd (Pi (A U) (-> Empty A)))
+(define absurd (lam (A e) (ind-Empty e (lam (z) A))))")
+
+;; The projections of Sigma are defined, not given.
+("accepts" "(claim first (Pi (A U) (B (-> A U)) (-> (Sigma A B) A)))
+(define first
+  (lam (A B p) (ind-Sigma A B p (lam (z) A) (lam (a b) a))))
+(claim second (Pi (A U) (B (-> A U)) (p (Sigma A B)) (B (first A B p))))
+(define second
+  (lam (A B p) (ind-Sigma A B p (lam (z) (B (first A B z))) (lam (a b) b))))
+(same Nat
+  (second Nat (lam (n) Nat) (pair Nat (lam (n) Nat) zero (succ zero)))
+  (succ zero))")
+
+;;;; Seals: what is accepted
+
+;; A family with an index.
+("accepts" "(seal Vec (-> U Nat U)
+  (intro vnull (Pi (A U) (Vec A zero)))
+  (intro vcons (Pi (A U) (n Nat) (-> A (Vec A n) (Vec A (succ n)))))
+  (elim ind-Vec
+    (Pi (A U) (n Nat)
+        (v (Vec A n))
+        (M (Pi (k Nat) (-> (Vec A k) (U i))))
+        (base (M zero (vnull A)))
+        (step (Pi (k Nat) (a A) (tail (Vec A k))
+                (-> (M k tail) (M (succ k) (vcons A k a tail)))))
+      (M n v)))
+  (compute (M zero (vnull A))
+    (ind-Vec A zero (vnull A) M base step)
+    base)
+  (compute (M (succ k) (vcons A k a tail))
+    (ind-Vec A (succ k) (vcons A k a tail) M base step)
+    (step k a tail (ind-Vec A k tail M base step))))
+(claim count (Pi (n Nat) (-> (Vec Unit n) Nat)))
+(define count
+  (lam (n v)
+    (ind-Vec Unit n v (lam (k w) Nat) zero (lam (k a tail ih) (succ ih)))))
+(same Nat
+  (count (succ (succ zero)) (vcons Unit (succ zero) star (vcons Unit zero star (vnull Unit))))
+  (succ (succ zero)))")
+
+;; Other names for everything: what counts is the shape.
+("accepts" "(seal Bool U
+  (intro yes Bool)
+  (intro no Bool)
+  (elim if
+    (Pi (b Bool)
+        (P (-> Bool (U level)))
+        (then (P yes))
+        (else (P no))
+      (P b)))
+  (compute (Q no) (if no Q t1 e1) e1)
+  (compute (Q yes) (if yes Q t1 e1) t1))
+(claim not (-> Bool Bool))
+(define not (lam (b) (if b (lam (x) Bool) no yes)))
+(same Bool (not (not yes)) yes)")
+
+;; Two arguments that are themselves in the type.
+("accepts" "(seal Tree U
+  (intro leaf Tree)
+  (intro node (-> Tree Tree Tree))
+  (elim ind-Tree
+    (Pi (t1 Tree)
+        (M (-> Tree (U i)))
+        (base (M leaf))
+        (step (Pi (l Tree) (r Tree) (-> (M l) (M r) (M (node l r)))))
+      (M t1)))
+  (compute (M leaf) (ind-Tree leaf M base step) base)
+  (compute (M (node l r))
+    (ind-Tree (node l r) M base step)
+    (step l r (ind-Tree l M base step) (ind-Tree r M base step))))
+(claim size (-> Tree Nat))
+(define size
+  (lam (x) (ind-Tree x (lam (y) Nat) (succ zero) (lam (l r a b) (succ a)))))
+(same Nat (size (node (node leaf leaf) leaf)) (succ (succ (succ zero))))")
+
+;;;; Seals: what is refused
+
+("rejects" "(seal Nat U (elim ind-Nat2 (Pi (n Nat) (M (-> Nat (U i))) (M n))))" "the name is taken")
+
+("rejects" "(seal Two U
+  (intro one Two)
+  (intro other Unit)
+  (elim ind-Two (Pi (x Two) (M (-> Two (U i))) (a (M one)) (M x)))
+  (compute (M one) (ind-Two one M a) a))" "an intro ends in the type")
+
+;; Not strictly positive: with this, a term of Empty.
+("rejects" "(seal Bad U
+  (intro mk (-> (-> Bad Empty) Bad))
+  (elim ind-Bad
+    (Pi (b Bad)
+        (M (-> Bad (U i)))
+        (c (Pi (f (-> Bad Empty)) (M (mk f))))
+      (M b)))
+  (compute (M (mk f)) (ind-Bad (mk f) M c) (c f)))" "not strictly positively")
+
+;; Strictly positive, but not direct: outside the schema of v0.
+("rejects" "(seal Rose U
+  (intro rose (-> (List Rose) Rose))
+  (elim ind-Rose
+    (Pi (r Rose)
+        (M (-> Rose (U i)))
+        (c (Pi (l (List Rose)) (M (rose l))))
+      (M r)))
+  (compute (M (rose l)) (ind-Rose (rose l) M c) (c l)))" "not strictly positively")
+
+;; A small type that holds any type.
+("rejects" "(seal Box U
+  (intro box (Pi (A U) (-> A Box)))
+  (elim ind-Box
+    (Pi (b Box)
+        (M (-> Box (U i)))
+        (c (Pi (A U) (a A) (M (box A a))))
+      (M b)))
+  (compute (M (box A a)) (ind-Box (box A a) M c) (c A a)))" "too large")
+
+;; A small type indexed by something large.
+("rejects" "(seal Code (-> U U)
+  (intro nat (Code Nat))
+  (elim ind-Code
+    (Pi (A U)
+        (c (Code A))
+        (M (Pi (B U) (-> (Code B) (U i))))
+        (base (M Nat nat))
+      (M A c)))
+  (compute (M Nat nat) (ind-Code Nat nat M base) base))" "too large")
+
+;; The step has lost its induction hypothesis.
+("rejects" "(seal N U
+  (intro z N)
+  (intro s (-> N N))
+  (elim ind-N
+    (Pi (n N)
+        (M (-> N (U i)))
+        (base (M z))
+        (step (Pi (k N) (M (s k))))
+      (M n)))
+  (compute (M z) (ind-N z M base step) base)
+  (compute (M (s k)) (ind-N (s k) M base step) (step k)))" "the elim line is not the eliminator")
+
+;; Only one level: the motive must be free to be at any.
+("rejects" "(seal N U
+  (intro z N)
+  (elim ind-N (Pi (n N) (M (-> N U)) (base (M z)) (M n)))
+  (compute (M z) (ind-N z M base) base))" "ends in (U i)")
+
+;; K: a way out of identity that looks only at loops.
+("rejects" "(seal Eq (Pi (A U) (-> A A U))
+  (intro rfl (Pi (A U) (a A) (Eq A a a)))
+  (elim K
+    (Pi (A U) (a A)
+        (p (Eq A a a))
+        (M (-> (Eq A a a) (U i)))
+        (base (M (rfl A a)))
+      (M p)))
+  (compute (M (rfl A a)) (K A a (rfl A a) M base) base))" "the elim line is not the eliminator")
+
+;; J with both ends free is not what the parameters give: a is a parameter.
+("rejects" "(seal Eq (Pi (A U) (-> A A U))
+  (intro rfl (Pi (A U) (a A) (Eq A a a)))
+  (elim J
+    (Pi (A U) (a A) (b A)
+        (p (Eq A a b))
+        (M (Pi (x A) (y A) (-> (Eq A x y) (U i))))
+        (base (Pi (x A) (M x x (rfl A x))))
+      (M a b p)))
+  (compute (M a a (rfl A a)) (J A a a (rfl A a) M base) (base a)))" "the elim line is not the eliminator")
+
+;; The compute line says something else.
+("rejects" "(seal N U
+  (intro z N)
+  (intro s (-> N N))
+  (elim ind-N
+    (Pi (n N)
+        (M (-> N (U i)))
+        (base (M z))
+        (step (Pi (k N) (-> (M k) (M (s k)))))
+      (M n)))
+  (compute (M z) (ind-N z M base step) base)
+  (compute (M (s k)) (ind-N (s k) M base step) (step k (ind-N z M base step))))" "a compute line is not the one")
+
+("rejects" "(seal N U
+  (intro z N)
+  (intro s (-> N N))
+  (elim ind-N
+    (Pi (n N)
+        (M (-> N (U i)))
+        (base (M z))
+        (step (Pi (k N) (-> (M k) (M (s k)))))
+      (M n)))
+  (compute (M z) (ind-N z M base step) base))" "one compute line for each constructor")
+
+("rejects" "(seal B U
+  (intro y B)
+  (intro n B)
+  (elim ind-B (Pi (b B) (M (-> B (U i))) (c1 (M y)) (c2 (M n)) (M b)))
+  (compute (M y) (ind-B y M c1 c2) c1)
+  (compute (M y) (ind-B y M c1 c2) c1))" "one compute line for each constructor")
+
+;; A level variable that is also a name.
+("rejects" "(seal B U
+  (intro y B)
+  (elim ind-B (Pi (i B) (M (-> B (U i))) (c1 (M y)) (M i)))
+  (compute (M y) (ind-B y M c1) c1))" "a level variable is not also the name")
+
+("rejects" "(seal B U
+  (intro y B)
+  (compute (M y) (ind-B y M c1) c1))" "a seal has one elim line")
+
+;; A refused seal leaves nothing behind.
+("rejects" "(seal B U
+  (intro y B)
+  (compute (M y) (ind-B y M c1) c1))
+(claim b B)" "unknown name")
