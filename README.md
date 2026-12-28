@@ -1,44 +1,35 @@
 # Sigillo
 
-Sigillo è una teoria dei tipi intensionale alla Martin-Löf scritta
-come The Little Typer: liste, `claim` e `define`, eliminatori applicati
-a funzioni. La differenza è una sola: introduttori ed eliminatori non
-sono dati per buoni. Ogni tipo dichiara le proprie regole in un blocco
-`seal`, e riceve il sigillo quando eliminazione e calcolo sono quelli
-che le introduzioni giustificano.
+Sigillo è The Little Typer senza la parte data per buona: introduttori
+ed eliminatori non sono incorporati nel linguaggio, sono dichiarati.
+Una regola è un nome con un tipo. Una regola di calcolo è
+un'uguaglianza tra due espressioni.
+
+Le forme sono due, `(claim x A)` e `(same A a b)`. Un tipo si dichiara
+con un blocco `seal`, dove le stesse due forme si chiamano `intro`,
+`elim` e `compute`. Il tipo riceve il sigillo quando `elim` e
+`compute` sono quelli che le `intro` giustificano.
 
 Non ha `data`, pattern matching, assioma K né iniettività dei
-costruttori di tipo.
+costruttori di tipo. Incorporati ci sono solo universi, `Pi`, `lam` e
+applicazione.
 
 ```lisp
-(seal Nat
-
-  (shape
-    (Nat : U))
-
-  (intro zero
-    (zero : Nat))
-
-  (intro succ
-    (n : Nat)
-    gives
-    ((succ n) : Nat))
-
+(seal Nat U
+  (intro zero Nat)
+  (intro succ (-> Nat Nat))
   (elim ind-Nat
-    (n : Nat)
-    (M : (-> Nat (U i)))
-    (base : (M zero))
-    (step : (Pi (k : Nat) (-> (M k) (M (succ k)))))
-    gives
-    ((ind-Nat n M base step) : (M n)))
-
-  (compute zero
-    ((ind-Nat zero M base step) = base : (M zero)))
-
-  (compute succ
-    ((ind-Nat (succ k) M base step)
-     = (step k (ind-Nat k M base step))
-     : (M (succ k)))))
+    (Pi (n Nat)
+        (M (-> Nat (U i)))
+        (base (M zero))
+        (step (Pi (k Nat) (-> (M k) (M (succ k)))))
+      (M n)))
+  (compute (M zero)
+    (ind-Nat zero M base step)
+    base)
+  (compute (M (succ k))
+    (ind-Nat (succ k) M base step)
+    (step k (ind-Nat k M base step))))
 
 (claim plus (-> Nat Nat Nat))
 (define plus
@@ -47,6 +38,8 @@ costruttori di tipo.
       (lam (k) Nat)
       n
       (lam (k ih) (succ ih)))))
+
+(same Nat (plus (succ zero) (succ zero)) (succ (succ zero)))
 ```
 
 ## Stato

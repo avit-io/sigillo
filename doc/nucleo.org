@@ -3,30 +3,27 @@
 
 * Scopo e confini
 
-Sigillo è una teoria dei tipi intensionale alla Martin-Löf scritta
-come The Little Typer: liste, ~claim~ e ~define~, eliminatori applicati
-a funzioni.  La differenza è una sola: introduttori ed eliminatori non
-sono dati per buoni.  Ogni tipo dichiara le proprie regole in un
-blocco, e il blocco viene controllato.
+Sigillo è The Little Typer senza la parte data per buona: introduttori
+ed eliminatori non sono incorporati nel linguaggio, sono dichiarati.
+Una regola è un nome con un tipo.  Una regola di calcolo è
+un'uguaglianza tra due espressioni.  Non esiste un linguaggio a parte
+per le regole.
 
-Il nome è il meccanismo.  Un tipo si dichiara con ~seal~ e riceve il
-sigillo quando le sue regole di eliminazione e di calcolo sono quelle
-che le introduzioni giustificano.
+Le forme sono due, e sono le stesse dappertutto:
 
-Il linguaggio dei programmi ha un solo legatore, ~lam~, con il suo
-tipo ~Pi~, e un solo modo di combinare, l'applicazione.  Tutto il
-resto è un nome applicato ai suoi argomenti.  Sintassi nuova c'è solo
-dove la teoria ha una nozione nuova: i giudizi e le regole.
+| Forma              | Si legge                           |
+|--------------------+------------------------------------|
+| ~(claim x A)~      | ~x~ è un ~A~                       |
+| ~(same A a b)~     | ~a~ e ~b~ sono lo stesso ~A~       |
 
-| Parola                                        | Ruolo                                               |
-|-----------------------------------------------+-----------------------------------------------------|
-| ~:~, ~=~, ~type~                              | Segni dei quattro giudizi                           |
-| ~gives~                                       | Regola: le premesse, poi la conclusione             |
-| ~entails~                                     | Giudizio ipotetico: le ipotesi, poi il giudizio     |
-| ~seal~, ~primitive~                           | Dichiarano un tipo; solo ~seal~ è controllato       |
-| ~shape~, ~intro~, ~elim~, ~compute~, ~unique~ | Gruppi di regole di un blocco                       |
-| ~lam~, ~Pi~, ~->~, ~the~, ~U~                 | Parole dei termini                                  |
-| ~claim~, ~define~, ~explain~, ~trace~         | Comandi                                             |
+Un tipo si dichiara con un blocco ~seal~.  Dentro il blocco le stesse
+due forme cambiano parola, perché lì sono date e non dimostrate:
+~intro~ ed ~elim~ sono ~claim~ con un ruolo, ~compute~ è ~same~ con un
+ruolo.  Il tipo riceve il sigillo quando ~elim~ e ~compute~ sono
+quelli che le ~intro~ giustificano.
+
+Il resto è la carta su cui si scrive: universi, ~Pi~, ~lam~ e
+applicazione.  Sono le uniche cose incorporate.
 
 Restano fuori dal nucleo, e sono il mestiere di Bottega:
 
@@ -36,42 +33,97 @@ Restano fuori dal nucleo, e sono il mestiere di Bottega:
 - l'assioma K e l'iniettività dei costruttori di tipo
 - la riflessione dell'uguaglianza
 
-* Espressioni
+* La carta
 
-Un'espressione è un atomo oppure una lista.  Tutto il linguaggio,
-regole e derivazioni comprese, è fatto di liste di simboli.
+La carta ha due giudizi, ~a : A~ e ~a = b : A~, sotto ipotesi.  Le sue
+regole si disegnano con la barra.  La barra, i due punti, ~⊢~ e la
+sostituzione ~B[a/x]~ sono notazione di questo documento, cioè del
+metalinguaggio: nessuno di questi segni è un pezzo di Sigillo.
 
-- Atomo :: un simbolo.  È una variabile, un nome definito o una
-  costante come ~zero~, ~Nat~.
-- Nome applicato :: ~(succ n)~, ~(Id A a b)~, ~(ind-Nat n M base
-  step)~.  Costruttori, tipi ed eliminatori si scrivono tutti così.
-- Funzione :: ~(lam (x) e)~.  L'applicazione è ~(f a)~.
-- Tipo delle funzioni :: ~(Pi (x : A) B)~.
+Gli universi sono una scala.  Ogni universo sta nel successivo, e un
+tipo di un livello sta anche nei livelli sopra.
+
+#+begin_example
+  -------------------  U             A : (U i)
+   (U i) : (U i+1)                 -------------  lift
+                                    A : (U i+1)
+#+end_example
+
+~Pi~ è il tipo delle funzioni, ~lam~ le costruisce, l'applicazione le
+usa.
+
+#+begin_example
+   A : (U i)     x : A ⊢ B : (U i)
+  ---------------------------------  Pi
+        (Pi (x A) B) : (U i)
+
+          x : A ⊢ b : B
+  ------------------------------  lam
+   (lam (x) b) : (Pi (x A) B)
+
+   f : (Pi (x A) B)     a : A
+  ----------------------------  app
+        (f a) : B[a/x]
+
+   ((lam (x) b) a) = b[a/x] : B[a/x]            beta
+
+   f = (lam (x) (f x)) : (Pi (x A) B)           eta
+#+end_example
+
+Tipi uguali hanno gli stessi elementi.
+
+#+begin_example
+   a : A     A = B : (U i)
+  -------------------------  conv
+           a : B
+#+end_example
+
+Essere un tipo vuol dire stare in un universo: «A è un tipo» si scrive
+~A : (U i)~.  I quattro giudizi di Martin-Löf diventano così due.
+
+* Il linguaggio
+
+Un'espressione è un atomo oppure una lista che comincia con la sua
+parola.  Non c'è notazione infissa.
+
+- Atomo :: un simbolo.  È una variabile o un nome.
 - Universo :: ~(U 0)~, ~(U 1)~, e così via.
+- Tipo delle funzioni :: ~(Pi (x A) B)~.
+- Funzione :: ~(lam (x) e)~.
+- Applicazione :: ~(f a)~.  Vale per ogni nome: ~(succ n)~,
+  ~(Id Nat a b)~, ~(ind-Nat n M base step)~ sono applicazioni.
 - Annotazione :: ~(the A a)~.
 
 Il lettore espande cinque abbreviazioni:
 
-| Si scrive                | Sta per                        |
-|--------------------------+--------------------------------|
-| ~(lam (x y) e)~          | ~(lam (x) (lam (y) e))~        |
-| ~(Pi (x : A) (y : B) C)~ | ~(Pi (x : A) (Pi (y : B) C))~  |
-| ~(-> A B C)~             | ~(Pi (_ : A) (Pi (_ : B) C))~  |
-| ~(f a b)~                | ~((f a) b)~                    |
-| ~U~                      | ~(U 0)~                        |
+| Si scrive              | Sta per                      |
+|------------------------+------------------------------|
+| ~(lam (x y) e)~        | ~(lam (x) (lam (y) e))~      |
+| ~(Pi (x A) (y B) C)~   | ~(Pi (x A) (Pi (y B) C))~    |
+| ~(-> A B C)~           | ~(Pi (_ A) (Pi (_ B) C))~    |
+| ~(f a b)~              | ~((f a) b)~                  |
+| ~U~                    | ~(U 0)~                      |
 
-Un eliminatore non ha sintassi propria.  Il motivo e i casi sono
-funzioni ordinarie, scritte con ~lam~:
+I comandi sono sei:
 
-#+begin_src lisp
-(ind-Nat m
-  (lam (k) Nat)
-  n
-  (lam (k ih) (succ ih)))
-#+end_src
+| Comando           | Effetto                                                              |
+|-------------------+----------------------------------------------------------------------|
+| ~(claim x A)~     | Controlla che ~A~ sia un tipo e promette un ~x~ di tipo ~A~          |
+| ~(define x a)~    | Controlla ~a~ contro il tipo promesso e dà il nome ~x~ ad ~a~        |
+| ~(same A a b)~    | Controlla che ~a~ e ~b~ abbiano la stessa forma normale in ~A~       |
+| ~(seal T A ...)~  | Dichiara un tipo e ne controlla il sigillo                           |
+| ~(explain e)~     | Restituisce ~e~ con il tipo di ogni sua parte                        |
+| ~(trace e)~       | Restituisce i passi di valutazione di ~e~ fino alla forma canonica   |
 
-Che cosa sia ogni argomento lo dice la regola ~elim~ del tipo, con un
-tipo per ciascuno.
+Ogni nome si applica a tutti i suoi argomenti, parametri di tipo
+compresi: ~(refl Nat zero)~, ~(cons Nat zero (null Nat))~.  Per questo
+ogni espressione ha un tipo che si ricava da sola.  L'unica eccezione
+è ~lam~, che si controlla contro un ~Pi~ atteso, e ~the~ serve solo a
+dare quel tipo a un ~lam~ scritto dove nessuno lo aspetta.
+
+Le definizioni sono trasparenti e non ricorsive: un nome non può
+comparire nella propria definizione.  La ricorsione passa solo dagli
+eliminatori, quindi ogni programma termina per costruzione.
 
 Il lettore di Emacs Lisp legge ~nil~ come lista vuota.  Per questo
 ~nil~ e ~t~ non sono nomi ammessi, e la lista vuota del preludio si
@@ -83,425 +135,198 @@ chiama ~null~.
 |-------------------------------------+--------------------------------------------------|
 | ~claim~, ~define~, ~the~, ~U~       | Uguali                                           |
 | ~λ~, ~Π~, ~->~                      | ~lam~, ~Pi~, ~->~                                |
+| ~check-same~                        | ~same~                                           |
 | ~add1~                              | ~succ~                                           |
-| ~which-Nat~, ~iter-Nat~, ~rec-Nat~  | Non primitivi: si definiscono con ~ind-Nat~      |
-| ~(= A a b)~, ~same~, ~ind-=~        | ~(Id A a b)~, ~refl~, ~ind-Id~                   |
-| ~replace~, ~cong~, ~symm~, ~trans~  | Non primitivi: si definiscono con ~ind-Id~       |
+| ~which-Nat~, ~iter-Nat~, ~rec-Nat~  | Non incorporati: si definiscono con ~ind-Nat~    |
+| ~(= A a b)~, ~(same a)~, ~ind-=~    | ~(Id A a b)~, ~(refl A a)~, ~ind-Id~             |
+| ~replace~, ~cong~, ~symm~, ~trans~  | Non incorporati: si definiscono con ~ind-Id~     |
 | ~Either~, ~left~, ~right~           | ~Sum~, ~inl~, ~inr~                              |
 | ~Σ~, ~cons~, ~car~, ~cdr~           | ~Sigma~, ~pair~; le proiezioni si definiscono    |
 | ~Trivial~, ~sole~, ~Absurd~         | ~Unit~, ~star~, ~Empty~                          |
-| ~check-same~                        | Il giudizio ~(a = b : A)~                        |
 
-Ogni tipo ha un solo eliminatore, ~ind-T~, e le sue regole sono
-scritte nel blocco del tipo invece che sparse nel testo.
+Le leggi e i comandamenti del libro qui sono scritti nel linguaggio:
+una legge è una riga ~intro~ o ~elim~, un comandamento è una riga
+~compute~.
 
-* Giudizi
+* Sigilli
 
-Le forme di giudizio sono quattro, e ognuna ha una spiegazione del
-significato in termini di valutazione a forma canonica.
-
-| Forma            | Si legge                        | Significato                                                                                           |
-|------------------+---------------------------------+-------------------------------------------------------------------------------------------------------|
-| ~(A type)~       | A è un tipo                     | A valuta a un tipo canonico: si sa come si formano i suoi elementi canonici e quando due sono uguali  |
-| ~(A = B type)~   | A e B sono tipi uguali          | Hanno gli stessi elementi canonici e la stessa uguaglianza tra loro                                   |
-| ~(a : A)~        | a è un elemento di A            | a valuta a un elemento canonico di A                                                                  |
-| ~(a = b : A)~    | a e b sono elementi uguali di A | a e b valutano a elementi canonici uguali di A                                                        |
-
-Il giudizio ipotetico ~((x : A) (y : B) entails J)~ dice che ~J~ vale
-per ogni scelta di elementi al posto delle variabili, e che scelte
-uguali danno risultati uguali.  Ogni ipotesi può dipendere dalle
-precedenti.
-
-La valutazione è pigra.  Un'espressione è canonica quando la sua testa
-è un costruttore, ~lam~ o un formatore di tipo, e i suoi argomenti
-restano non valutati.
-
-** Che cosa decide il nucleo
-
-Il nucleo decide la derivabilità, che è più stretta del significato.
-I due giudizi di uguaglianza si decidono per normalizzazione:
-applicazione, definizioni, regole ~compute~ e la regola ~unique~ di
-~Pi~.
-
-Con ~plus~ definito per ricorsione sul primo argomento (vedi Esempi)
-la differenza si vede subito:
+Un sigillo ha un'intestazione e tre tipi di riga.
 
 #+begin_src lisp
-((n : Nat) entails ((plus zero n) = n : Nat))   ; evidente
-((n : Nat) entails ((plus n zero) = n : Nat))   ; non evidente
-#+end_src
-
-Il secondo giudizio è vero per ogni numerale, ma ~(plus n zero)~ è
-bloccato sulla variabile.  Si dimostra in ~Id~, con ~ind-Nat~.
-
-* Regole e sigilli
-
-Una regola è una lista di premesse, la parola ~gives~ e una
-conclusione.  Senza premesse resta solo la conclusione.
-
-Sulla carta la stessa regola si disegna con una barra:
-
-#+begin_example
-     n : Nat
-  --------------
-   succ n : Nat
-#+end_example
-
-La barra è notazione di questo documento, cioè del metalinguaggio.
-Non è un pezzo di Sigillo: nel linguaggio al suo posto c'è ~gives~, e
-una regola resta una lista come tutto il resto.
-
-Un tipo si dichiara in un solo posto, con quattro gruppi di regole:
-
-#+begin_src lisp
-(seal Nat
-
-  (shape
-    (Nat : U))
-
-  (intro zero
-    (zero : Nat))
-
-  (intro succ
-    (n : Nat)
-    gives
-    ((succ n) : Nat))
-
+(seal Nat U
+  (intro zero Nat)
+  (intro succ (-> Nat Nat))
   (elim ind-Nat
-    (n : Nat)
-    (M : (-> Nat (U i)))
-    (base : (M zero))
-    (step : (Pi (k : Nat) (-> (M k) (M (succ k)))))
-    gives
-    ((ind-Nat n M base step) : (M n)))
-
-  (compute zero
-    ((ind-Nat zero M base step) = base : (M zero)))
-
-  (compute succ
-    ((ind-Nat (succ k) M base step)
-     = (step k (ind-Nat k M base step))
-     : (M (succ k)))))
+    (Pi (n Nat)
+        (M (-> Nat (U i)))
+        (base (M zero))
+        (step (Pi (k Nat) (-> (M k) (M (succ k)))))
+      (M n)))
+  (compute (M zero)
+    (ind-Nat zero M base step)
+    base)
+  (compute (M (succ k))
+    (ind-Nat (succ k) M base step)
+    (step k (ind-Nat k M base step))))
 #+end_src
 
-| Gruppo    | Che cosa dice                                                                       |
-|-----------+-------------------------------------------------------------------------------------|
-| ~shape~   | In quale universo sta ~(T ...)~.  Le sue premesse valgono in tutto il blocco        |
-| ~intro~   | Come si formano gli elementi canonici: una regola per costruttore                   |
-| ~elim~    | L'unico eliminatore ~ind-T~: bersaglio, motivo, un caso per costruttore             |
-| ~compute~ | Che cosa fa l'eliminatore su ogni costruttore.  Valgono le premesse di ~elim~       |
+| Riga                    | Che cosa dice                                                         |
+|-------------------------+-----------------------------------------------------------------------|
+| ~(seal T A ...)~        | La forma: ~T~ è un ~A~.  È la regola di formazione                    |
+| ~(intro c A)~           | Un costruttore: ~c~ è un ~A~, e ~A~ finisce in ~T~                    |
+| ~(elim ind-T A)~        | L'unico eliminatore: bersaglio, motivo, un caso per costruttore       |
+| ~(compute A a b)~       | Che cosa fa l'eliminatore su un costruttore: ~a~ e ~b~ sono lo stesso ~A~ |
 
-Ogni regola ha un nome, fatto dal tipo, dal gruppo e dall'etichetta:
-~Nat-shape~, ~Nat-intro-zero~, ~Nat-intro-succ~, ~Nat-elim~,
-~Nat-compute-zero~, ~Nat-compute-succ~.
+La forma non ha una riga sua: è l'intestazione.  ~(seal Nat U ...)~ si
+legge «~Nat~ è un ~U~, con queste regole».
 
-Nelle regole i simboli non legati sono variabili schematiche, e ognuna
-è introdotta da una premessa prima di essere usata.  Tutte le premesse
-di un sigillo sono giudizi ~(x : A)~.  Il motivo ~M~ e il passo ~step~
-sono funzioni vere, e ~(M k)~ e ~(step k ih)~ sono applicazioni vere.
+Nel tipo dell'eliminatore ogni argomento ha un nome, e le righe
+~compute~ usano quei nomi.  Le variabili libere di una riga ~compute~
+sono quelle del suo lato sinistro.
 
-La lettera ~i~ sta per un livello qualunque: la regola vale per ogni
-numerale.  Con ~M~ di tipo ~(-> Nat U)~ si dimostra e si calcola.  Con
-~M~ di tipo ~(-> Nat (U 1))~ si calcola un tipo per ricorsione.
+La lettera ~i~ al posto di un numerale sta per un livello qualunque:
+il nome vale a ogni livello.  Con un motivo ~(-> Nat U)~ si dimostra e
+si calcola.  Con un motivo ~(-> Nat (U 1))~ si calcola un tipo per
+ricorsione.  Le variabili di livello sono ammesse solo nei sigilli.
 
 ** Che cosa controlla il sigillo
 
-Il controllo è sintattico e segue lo schema di Dybjer, ristretto in v0
-ai tipi senza indici e con ricorsione diretta.
+Il controllo è sintattico e segue lo schema di Dybjer per le famiglie
+induttive, ristretto in v0 alla ricorsione diretta.
 
-1. /shape/: ogni premessa è ~(A : (U i))~, oppure una famiglia
-   ~(B : (-> A (U i)))~.  La conclusione è ~((T parametri) : (U i))~.
-2. /intro/: la conclusione è ~((c x ...) : (T parametri))~.  Ogni
-   premessa è ~(x : A)~ con ~A~ che non nomina ~T~, oppure
-   ~(x : (T parametri))~.
-3. /elim/: coincide, a meno di rinomina, con la regola generata.  Il
-   motivo ha tipo ~(-> (T parametri) (U j))~.  Il caso di un
-   costruttore è un ~Pi~ sui suoi argomenti, seguito da una freccia da
-   ~(M r)~ per ogni argomento ricorsivo ~r~, e finisce in
-   ~(M (c x ...))~.
-4. /compute/: coincide con le regole generate, una per costruttore,
-   con le chiamate ricorsive al posto delle ipotesi induttive.
+1. /Intestazione/: il tipo di ~T~ è un ~Pi~ che finisce in un
+   universo.  I suoi argomenti iniziali che ogni costruttore lascia
+   generici sono i parametri, gli altri sono gli indici.
+2. /intro/: il tipo di ~c~ è un ~Pi~ sui parametri e sugli argomenti,
+   e finisce in ~T~ applicato ai parametri e a indici qualunque.  Il
+   tipo di un argomento non nomina ~T~, oppure è ~T~ applicato ai
+   parametri.
+3. /elim/: il tipo scritto coincide, a meno di rinomina, con quello
+   generato.  Gli argomenti sono, nell'ordine: parametri, indici,
+   bersaglio, motivo, un caso per costruttore.  Il caso di un
+   costruttore è un ~Pi~ sui suoi argomenti, seguito da una freccia
+   dal motivo applicato a ogni argomento ricorsivo, e finisce nel
+   motivo applicato al costruttore.
+4. /compute/: le righe coincidono con quelle generate, una per
+   costruttore, con le chiamate ricorsive al posto delle ipotesi
+   induttive.
 
-Se tutto combacia, ~T~, i costruttori e ~ind-T~ entrano nella
-segnatura.  Se non combacia, il blocco è rifiutato e l'errore mostra
-la regola attesa accanto a quella scritta.
+Se tutto combacia, i nomi e le uguaglianze entrano nella segnatura.
+Se non combacia, il blocco è rifiutato e l'errore mostra la riga
+attesa accanto a quella scritta.
+
+Le righe ~compute~ sono le uniche uguaglianze date senza prova, e
+possono stare solo in un sigillo.
 
 Il sigillo non controlla la spiegazione del significato, che resta in
-prosa.  Il suo potere logico è quello di una dichiarazione ~data~
-senza indici: la differenza è che le regole sono scritte e visibili.
-
-** Tipi primitivi
-
-~Pi~, ~Id~ e ~U~ non rientrano nello schema v0 e sono la base fidata.
-~Pi~ ha premesse ipotetiche, ~Id~ ha indici, ~U~ non ha eliminatore.
-Sono scritti nella stessa notazione con ~primitive~ al posto di
-~seal~, e ~primitive~ è ammesso solo nel preludio.
+prosa.  Il suo potere logico è quello di una dichiarazione ~data~: la
+differenza è che le regole sono scritte e visibili.
 
 * Preludio
 
-Il preludio v0 contiene nove tipi: tre primitivi (~Pi~, ~Id~, ~U~) e
-sei sigillati (~Empty~, ~Unit~, ~Sum~, ~Sigma~, ~Nat~, ~List~).  Il
-blocco di ~Nat~ è nella sezione precedente.
-
-** Primitivi
-
-~Pi~ è il tipo che porta le ipotesi dentro il linguaggio, ed è l'unico
-blocco in cui compare ~entails~.  Qui ~(B x)~ e ~(b x)~ sono
-espressioni in cui può comparire ~x~, e ~(B a)~ è la stessa
-espressione con ~a~ al posto di ~x~.  Il suo eliminatore è
-l'applicazione, e ~unique~ è la regola eta.
+Il preludio v0 contiene sette sigilli: ~Empty~, ~Unit~, ~Sum~,
+~Sigma~, ~Nat~, ~List~ e ~Id~.  Nessuno è speciale.  Il blocco di
+~Nat~ è nella sezione precedente.
 
 #+begin_src lisp
-(primitive Pi
-
-  (shape
-    (A : (U i))
-    ((x : A) entails ((B x) : (U i)))
-    gives
-    ((Pi (x : A) (B x)) : (U i)))
-
-  (intro lam
-    ((x : A) entails ((b x) : (B x)))
-    gives
-    ((lam (x) (b x)) : (Pi (x : A) (B x))))
-
-  (elim app
-    (f : (Pi (x : A) (B x)))
-    (a : A)
-    gives
-    ((f a) : (B a)))
-
-  (compute lam
-    (((lam (x) (b x)) a) = (b a) : (B a)))
-
-  (unique
-    (f : (Pi (x : A) (B x)))
-    gives
-    (f = (lam (x) (f x)) : (Pi (x : A) (B x)))))
-#+end_src
-
-~Id~ ha ~refl~ come unica introduzione e ~ind-Id~, cioè J, come unico
-eliminatore.
-
-#+begin_src lisp
-(primitive Id
-
-  (shape
-    (A : (U i))
-    (a : A)
-    (b : A)
-    gives
-    ((Id A a b) : (U i)))
-
-  (intro refl
-    (a : A)
-    gives
-    ((refl a) : (Id A a a)))
-
-  (elim ind-Id
-    (p : (Id A a b))
-    (M : (Pi (x : A) (y : A) (-> (Id A x y) (U j))))
-    (same : (Pi (x : A) (M x x (refl x))))
-    gives
-    ((ind-Id p M same) : (M a b p)))
-
-  (compute refl
-    ((ind-Id (refl a) M same) = (same a) : (M a a (refl a)))))
-#+end_src
-
-Gli universi sono una scala: ogni universo sta nel successivo, e un
-tipo di un livello sta anche nei livelli sopra.  ~decode~ è l'unica
-regola che conclude ~(A type)~: essere un tipo vuol dire stare in un
-universo.
-
-#+begin_src lisp
-(primitive U
-
-  (intro U
-    ((U i) : (U (+ i 1))))
-
-  (lift
-    (A : (U i))
-    gives
-    (A : (U (+ i 1))))
-
-  (decode
-    (A : (U i))
-    gives
-    (A type)))
-#+end_src
-
-** Sigillati
-
-#+begin_src lisp
-(seal Empty
-
-  (shape
-    (Empty : U))
-
+(seal Empty U
   (elim ind-Empty
-    (e : Empty)
-    (M : (-> Empty (U i)))
-    gives
-    ((ind-Empty e M) : (M e))))
+    (Pi (e Empty)
+        (M (-> Empty (U i)))
+      (M e))))
 #+end_src
 
 #+begin_src lisp
-(seal Unit
-
-  (shape
-    (Unit : U))
-
-  (intro star
-    (star : Unit))
-
+(seal Unit U
+  (intro star Unit)
   (elim ind-Unit
-    (u : Unit)
-    (M : (-> Unit (U i)))
-    (base : (M star))
-    gives
-    ((ind-Unit u M base) : (M u)))
-
-  (compute star
-    ((ind-Unit star M base) = base : (M star))))
+    (Pi (u Unit)
+        (M (-> Unit (U i)))
+        (base (M star))
+      (M u)))
+  (compute (M star)
+    (ind-Unit star M base)
+    base))
 #+end_src
 
 #+begin_src lisp
-(seal Sum
-
-  (shape
-    (A : (U i))
-    (B : (U i))
-    gives
-    ((Sum A B) : (U i)))
-
-  (intro inl
-    (a : A)
-    gives
-    ((inl a) : (Sum A B)))
-
-  (intro inr
-    (b : B)
-    gives
-    ((inr b) : (Sum A B)))
-
+(seal Sum (-> U U U)
+  (intro inl (Pi (A U) (B U) (-> A (Sum A B))))
+  (intro inr (Pi (A U) (B U) (-> B (Sum A B))))
   (elim ind-Sum
-    (s : (Sum A B))
-    (M : (-> (Sum A B) (U j)))
-    (left : (Pi (a : A) (M (inl a))))
-    (right : (Pi (b : B) (M (inr b))))
-    gives
-    ((ind-Sum s M left right) : (M s)))
-
-  (compute inl
-    ((ind-Sum (inl a) M left right) = (left a) : (M (inl a))))
-
-  (compute inr
-    ((ind-Sum (inr b) M left right) = (right b) : (M (inr b)))))
+    (Pi (A U) (B U)
+        (s (Sum A B))
+        (M (-> (Sum A B) (U i)))
+        (left (Pi (a A) (M (inl A B a))))
+        (right (Pi (b B) (M (inr A B b))))
+      (M s)))
+  (compute (M (inl A B a))
+    (ind-Sum A B (inl A B a) M left right)
+    (left a))
+  (compute (M (inr A B b))
+    (ind-Sum A B (inr A B b) M left right)
+    (right b)))
 #+end_src
 
 In ~Sigma~ il secondo parametro è una famiglia, cioè una funzione
 verso un universo: ~(Sigma Nat (lam (n) (Id Nat n n)))~.
 
 #+begin_src lisp
-(seal Sigma
-
-  (shape
-    (A : (U i))
-    (B : (-> A (U i)))
-    gives
-    ((Sigma A B) : (U i)))
-
+(seal Sigma (Pi (A U) (-> (-> A U) U))
   (intro pair
-    (a : A)
-    (b : (B a))
-    gives
-    ((pair a b) : (Sigma A B)))
-
+    (Pi (A U) (B (-> A U)) (a A) (b (B a))
+      (Sigma A B)))
   (elim ind-Sigma
-    (p : (Sigma A B))
-    (M : (-> (Sigma A B) (U j)))
-    (both : (Pi (a : A) (b : (B a)) (M (pair a b))))
-    gives
-    ((ind-Sigma p M both) : (M p)))
-
-  (compute pair
-    ((ind-Sigma (pair a b) M both) = (both a b) : (M (pair a b)))))
+    (Pi (A U) (B (-> A U))
+        (p (Sigma A B))
+        (M (-> (Sigma A B) (U i)))
+        (both (Pi (a A) (b (B a)) (M (pair A B a b))))
+      (M p)))
+  (compute (M (pair A B a b))
+    (ind-Sigma A B (pair A B a b) M both)
+    (both a b)))
 #+end_src
 
 #+begin_src lisp
-(seal List
-
-  (shape
-    (A : (U i))
-    gives
-    ((List A) : (U i)))
-
-  (intro null
-    (null : (List A)))
-
-  (intro cons
-    (a : A)
-    (l : (List A))
-    gives
-    ((cons a l) : (List A)))
-
+(seal List (-> U U)
+  (intro null (Pi (A U) (List A)))
+  (intro cons (Pi (A U) (-> A (List A) (List A))))
   (elim ind-List
-    (l : (List A))
-    (M : (-> (List A) (U j)))
-    (base : (M null))
-    (step : (Pi (a : A) (tail : (List A))
-              (-> (M tail) (M (cons a tail)))))
-    gives
-    ((ind-List l M base step) : (M l)))
+    (Pi (A U)
+        (l (List A))
+        (M (-> (List A) (U i)))
+        (base (M (null A)))
+        (step (Pi (a A) (tail (List A))
+                (-> (M tail) (M (cons A a tail)))))
+      (M l)))
+  (compute (M (null A))
+    (ind-List A (null A) M base step)
+    base)
+  (compute (M (cons A a tail))
+    (ind-List A (cons A a tail) M base step)
+    (step a tail (ind-List A tail M base step))))
+#+end_src
 
-  (compute null
-    ((ind-List null M base step) = base : (M null)))
+~Id~ ha un parametro, ~A~, e due indici.  ~refl~ è la sua unica
+introduzione e ~ind-Id~, cioè J, il suo unico eliminatore.
 
-  (compute cons
-    ((ind-List (cons a tail) M base step)
-     = (step a tail (ind-List tail M base step))
-     : (M (cons a tail)))))
+#+begin_src lisp
+(seal Id (Pi (A U) (-> A A U))
+  (intro refl (Pi (A U) (a A) (Id A a a)))
+  (elim ind-Id
+    (Pi (A U) (a A) (b A)
+        (p (Id A a b))
+        (M (Pi (x A) (y A) (-> (Id A x y) (U i))))
+        (base (Pi (x A) (M x x (refl A x))))
+      (M a b p)))
+  (compute (M a a (refl A a))
+    (ind-Id A a a (refl A a) M base)
+    (base a)))
 #+end_src
 
 Le proiezioni di ~Sigma~, la ricorsione semplice e l'analisi per casi
-non sono primitive: si definiscono con ~ind-Sigma~, ~ind-Nat~ e
+non sono incorporate: si definiscono con ~ind-Sigma~, ~ind-Nat~ e
 ~ind-Sum~.
-
-* Regole strutturali, definizioni e comandi
-
-Oltre alle regole dei blocchi il nucleo ha quattro regole strutturali,
-più l'equivalenza e la congruenza dei due giudizi di uguaglianza,
-generate per ogni costruttore ed eliminatore.
-
-| Regola   | Enunciato                                                        |
-|----------+------------------------------------------------------------------|
-| ~var~    | ~((x : A) entails (x : A))~, con altre ipotesi attorno           |
-| ~conv~   | ~(a : A) (A = B type) gives (a : B)~                             |
-| ~the~    | ~(a : A) gives ((the A a) : A)~, con ~((the A a) = a : A)~       |
-| ~unfold~ | Un nome definito è uguale alla sua definizione                   |
-
-La verifica è bidirezionale.  I costruttori e ~lam~ si controllano
-contro un tipo atteso.  Variabili, nomi, ~the~, l'applicazione e gli
-eliminatori sintetizzano il tipo.  Il livello del motivo si ricava dal
-suo corpo, quindi ~i~ e ~j~ non si scrivono mai nei programmi.
-
-L'annotazione ~the~ serve in un solo caso: un costruttore o un ~lam~
-scritto come bersaglio di un eliminatore o in testa a
-un'applicazione.
-
-| Comando          | Effetto                                                             |
-|------------------+---------------------------------------------------------------------|
-| ~(seal T ...)~   | Dichiara un tipo e ne controlla il sigillo                          |
-| ~(claim x A)~    | Rende evidente ~(A type)~ e promette un ~x~ di tipo ~A~             |
-| ~(define x a)~   | Rende evidente ~(a : A)~ e dà il nome ~x~ ad ~a~                    |
-| un giudizio      | Lo controlla, e fallisce se non è evidente                          |
-| ~(explain J)~    | Restituisce la derivazione di ~J~                                   |
-| ~(trace e)~      | Restituisce i passi di valutazione di ~e~ fino alla forma canonica  |
-
-Le definizioni sono trasparenti e non ricorsive: un nome non può
-comparire nella propria definizione.  La ricorsione passa solo dagli
-eliminatori, quindi ogni programma termina per costruzione.
 
 * Esempi
 
@@ -520,7 +345,7 @@ non ancora eseguite, perché il nucleo non esiste.
       n
       (lam (k ih) (succ ih)))))
 
-((plus (succ zero) (succ zero)) = (succ (succ zero)) : Nat)
+(same Nat (plus (succ zero) (succ zero)) (succ (succ zero)))
 #+end_src
 
 ** Uso di Id
@@ -530,29 +355,27 @@ caso copre ~refl~.
 
 #+begin_src lisp
 (claim cong-succ
-  (Pi (a : Nat) (b : Nat)
+  (Pi (a Nat) (b Nat)
     (-> (Id Nat a b) (Id Nat (succ a) (succ b)))))
 (define cong-succ
   (lam (a b p)
-    (ind-Id p
+    (ind-Id Nat a b p
       (lam (x y q) (Id Nat (succ x) (succ y)))
-      (lam (x) (refl (succ x))))))
+      (lam (x) (refl Nat (succ x))))))
 #+end_src
 
 ** Induzione
 
-L'uguaglianza che il nucleo non rende evidente da solo si dimostra
-così.  Il caso base vale per calcolo, il passo usa l'ipotesi
-induttiva.
+Il caso base vale per calcolo, il passo usa l'ipotesi induttiva.
 
 #+begin_src lisp
 (claim plus-zero
-  (Pi (n : Nat) (Id Nat (plus n zero) n)))
+  (Pi (n Nat) (Id Nat (plus n zero) n)))
 (define plus-zero
   (lam (n)
     (ind-Nat n
       (lam (k) (Id Nat (plus k zero) k))
-      (refl zero)
+      (refl Nat zero)
       (lam (k ih) (cong-succ (plus k zero) k ih)))))
 #+end_src
 
@@ -572,10 +395,10 @@ in cui serve il secondo universo.
       (lam (k ih) Empty))))
 
 (claim zero-not-succ
-  (Pi (n : Nat) (-> (Id Nat zero (succ n)) Empty)))
+  (Pi (n Nat) (-> (Id Nat zero (succ n)) Empty)))
 (define zero-not-succ
   (lam (n p)
-    ((ind-Id p
+    ((ind-Id Nat zero (succ n) p
        (lam (x y q) (-> (is-zero x) (is-zero y)))
        (lam (x d) d))
      star)))
@@ -585,51 +408,81 @@ La prova trasporta ~star~, che sta in ~(is-zero zero)~, fino a
 ~(is-zero (succ n))~, che per calcolo è ~Empty~.  Che ~zero~ sia
 diverso da ~succ~ è quindi un teorema e non una regola.
 
-* Derivazioni: explain e trace
+* Significato
 
-Una derivazione è una lista ~(nome-regola giudizio sotto-derivazione
-...)~, quindi si ispeziona con gli stessi strumenti dei termini.
+Le due forme hanno una spiegazione in termini di valutazione a forma
+canonica, come nelle note di Martin-Löf.
+
+| Forma           | Significato                                                              |
+|-----------------+--------------------------------------------------------------------------|
+| ~(claim a A)~   | ~a~ valuta a un elemento canonico di ~A~                                 |
+| ~(same A a b)~  | ~a~ e ~b~ valutano a elementi canonici uguali di ~A~                     |
+| ~(claim A U)~   | ~A~ valuta a un tipo canonico: si sa come sono fatti i suoi elementi     |
+
+Un'espressione è canonica quando la sua testa è un costruttore, ~lam~,
+~Pi~, un universo o un tipo sigillato.  La valutazione è pigra: gli
+argomenti restano non valutati.
+
+Le righe ~intro~ di un sigillo dicono quali sono le forme canoniche.
+Le righe ~compute~ dicono come l'eliminatore arriva a una forma
+canonica.  La riga ~elim~ è giustificata da queste due: è ciò che il
+sigillo controlla.
+
+** Che cosa decide il nucleo
+
+Il nucleo decide la derivabilità, che è più stretta del significato.
+~same~ si decide per normalizzazione: beta, eta, definizioni e righe
+~compute~.
+
+Un giudizio sotto ipotesi è un giudizio su un ~lam~.  Con ~plus~
+definito per ricorsione sul primo argomento:
 
 #+begin_src lisp
-(explain ((succ zero) : Nat))
-;; => (Nat-intro-succ ((succ zero) : Nat)
-;;      (Nat-intro-zero (zero : Nat)))
+(same (-> Nat Nat) (lam (n) (plus zero n)) (lam (n) n))   ; evidente
+(same (-> Nat Nat) (lam (n) (plus n zero)) (lam (n) n))   ; non evidente
 #+end_src
 
-Per i due giudizi di uguaglianza la derivazione è una foglia
-~by-normal-form~ che riporta la forma normale comune.  Il nucleo non
-costruisce l'albero delle congruenze.
+Il secondo è vero per ogni numerale, ma ~(plus n zero)~ è bloccato
+sulla variabile.  Si dimostra in ~Id~, come in ~plus-zero~.
 
-Un giudizio non evidente non è un errore generico: ~explain~
-restituisce il giudizio su cui si è fermato e le due forme normali che
-non combaciano.
+* explain e trace
+
+Una regola è un nome, quindi una derivazione è l'espressione stessa.
+~explain~ la restituisce con il tipo di ogni parte, scritto con ~the~:
+il risultato è ancora un'espressione di Sigillo.
 
 #+begin_src lisp
-(explain ((n : Nat) entails ((plus n zero) = n : Nat)))
-;; => (not-evident
-;;      ((n : Nat) entails ((plus n zero) = n : Nat))
-;;      (normal-forms
-;;        (ind-Nat n (lam (k) Nat) zero (lam (k ih) (succ ih)))
-;;        n))
+(explain (succ zero))
+;; => (the Nat ((the (-> Nat Nat) succ) (the Nat zero)))
+#+end_src
+
+Quando un ~same~ non è evidente, ~explain~ restituisce le due forme
+normali che non combaciano.
+
+#+begin_src lisp
+(explain (same (-> Nat Nat) (lam (n) (plus n zero)) (lam (n) n)))
+;; => (not-same (-> Nat Nat)
+;;      (lam (n) (ind-Nat n (lam (k) Nat) zero (lam (k ih) (succ ih))))
+;;      (lam (n) n))
 #+end_src
 
 ~trace~ elenca i passi di valutazione come coppie ~(regola
 risultato)~ e si ferma alla forma canonica.  Qui i passi sono tre: la
-regola di calcolo applica il passo, che è una funzione, e due
-applicazioni la consumano.  La testa finale è ~succ~, e il suo
-argomento resta non valutato.
+riga ~compute~ applica il passo, che è una funzione, e due ~beta~ la
+consumano.  La testa finale è ~succ~, e il suo argomento resta non
+valutato.
 
 #+begin_src lisp
 (trace (ind-Nat (succ zero) (lam (k) Nat) zero (lam (k ih) (succ ih))))
-;; => ((Nat-compute-succ
-;;       ((lam (k ih) (succ ih))
-;;        zero
-;;        (ind-Nat zero (lam (k) Nat) zero (lam (k ih) (succ ih)))))
-;;     (Pi-compute-lam
-;;       ((lam (ih) (succ ih))
-;;        (ind-Nat zero (lam (k) Nat) zero (lam (k ih) (succ ih)))))
-;;     (Pi-compute-lam
-;;       (succ (ind-Nat zero (lam (k) Nat) zero (lam (k ih) (succ ih))))))
+;; => (((compute ind-Nat succ)
+;;      ((lam (k ih) (succ ih))
+;;       zero
+;;       (ind-Nat zero (lam (k) Nat) zero (lam (k ih) (succ ih)))))
+;;     (beta
+;;      ((lam (ih) (succ ih))
+;;       (ind-Nat zero (lam (k) Nat) zero (lam (k ih) (succ ih)))))
+;;     (beta
+;;      (succ (ind-Nat zero (lam (k) Nat) zero (lam (k ih) (succ ih))))))
 #+end_src
 
 * K e iniettività
@@ -645,16 +498,16 @@ e nessuna delle due è derivabile.
   ogni prova chiusa di identità valuta a ~refl~, e lì K vale.  Sigillo
   resta agnostico: non lo afferma e non lo nega.
 - Costruttori di tipo :: Gli universi non hanno eliminatore, quindi da
-  un elemento di ~(Id U (List A) (List B))~ non si ricava niente su
-  ~A~ e ~B~.
+  una prova che ~(List A)~ e ~(List B)~ sono lo stesso tipo non si
+  ricava niente su ~A~ e ~B~.
 - Costruttori di termine :: Che ~succ~ sia iniettivo e che ~zero~ sia
   diverso da ~succ~ sono teoremi, dimostrati con ~ind-Nat~ verso un
   universo come in ~zero-not-succ~.
 
-Il giudizio ~((List A) = (List B) type)~ si decide confrontando forme
-normali, quindi è evidente esattamente quando lo è ~(A = B type)~.
-Questa è una proprietà del giudizio, osservata da fuori, e non un
-principio che i termini possano usare.
+~(same U (List A) (List B))~ si decide confrontando forme normali,
+quindi è evidente esattamente quando lo è ~(same U A B)~.  Questa è
+una proprietà del controllo, osservata da fuori, e non un principio
+che i termini possano usare.
 
 * Il nucleo in Emacs Lisp
 
@@ -662,27 +515,28 @@ Il nucleo è un solo file, ~sigillo-kernel.el~, senza dipendenze oltre
 Emacs e senza stato globale.  È la condizione perché Bottega possa
 fidarsene.
 
-| Funzione               | Ingresso                  | Uscita                                                   |
-|------------------------+---------------------------+----------------------------------------------------------|
-| ~sigillo-kernel-seal~  | segnatura, blocco ~seal~  | nuova segnatura, oppure il rifiuto con la regola attesa  |
-| ~sigillo-kernel-check~ | segnatura, giudizio       | derivazione, oppure ~not-evident~                        |
-| ~sigillo-kernel-trace~ | segnatura, espressione    | lista dei passi fino alla forma canonica                 |
+| Funzione                | Ingresso                   | Uscita                                                   |
+|-------------------------+----------------------------+----------------------------------------------------------|
+| ~sigillo-kernel-seal~   | segnatura, blocco ~seal~   | nuova segnatura, oppure il rifiuto con la riga attesa    |
+| ~sigillo-kernel-claim~  | segnatura, termine, tipo   | il termine annotato, oppure il punto in cui si ferma     |
+| ~sigillo-kernel-same~   | segnatura, tipo, due termini | sì, oppure le due forme normali                        |
+| ~sigillo-kernel-trace~  | segnatura, termine         | lista dei passi fino alla forma canonica                 |
 
-- Una sola sintassi :: Il nucleo controlla le stesse liste che si
-  scrivono, con le cinque abbreviazioni già espanse.  Il lettore e
-  l'espansione stanno in un file a parte, non fidato.
-- Due sole forme che legano :: ~lam~ e ~Pi~.  Sostituzione e confronto
-  a meno di rinomina si scrivono una volta per queste due.  Ogni altra
-  lista è un nome applicato ad argomenti.
-- Segnatura come valore :: Sigilli e definizioni stanno in una lista
-  passata esplicitamente.  Ogni funzione è pura.
-- Fallimento come valore :: Un giudizio non evidente restituisce
-  ~not-evident~, non un segnale.
+- Sei forme di termine :: variabile, nome, universo, ~Pi~, ~lam~,
+  applicazione, più ~the~.  Il nucleo le riceve con le abbreviazioni
+  già espanse.  Il lettore sta in un file a parte, non fidato.
+- Due sole forme che legano :: ~Pi~ e ~lam~.  Sostituzione e confronto
+  a meno di rinomina si scrivono una volta per queste due.
+- Segnatura come valore :: Nomi con il loro tipo, righe ~compute~ e
+  definizioni stanno in una lista passata esplicitamente.  Ogni
+  funzione è pura.
+- Fallimento come valore :: Un giudizio non evidente restituisce un
+  valore, non un segnale.
 - Normalizzazione per valutazione :: I valori sono forme canoniche o
   neutri, ~lam~ diventa una chiusura, il confronto rilegge i valori
-  applicando ~unique~ a ~Pi~.
-- Livelli come numerali :: Non c'è polimorfismo di livello.  ~lift~ si
-  applica solo quando un tipo viene controllato contro un universo.
+  applicando eta.
+- Livelli come numerali :: Non c'è polimorfismo di livello fuori dai
+  sigilli.  Il livello di un motivo si ricava dal suo corpo.
 
 Un limite dell'ospite va dichiarato: i termini molto profondi, come i
 numerali unari grandi, toccano ~max-lisp-eval-depth~.  Il nucleo deve
@@ -691,13 +545,12 @@ fallire in modo pulito, non con un errore di Emacs.
 * Verso Bottega e decisioni aperte
 
 Prima che Bottega possa tradurre i suoi programmi in Sigillo servono
-due estensioni dello schema, una verifica sui livelli e una
-traduzione.  Questa sezione viene dalla teoria generale e non è stata
-verificata sul codice di Bottega.
+un'estensione dello schema, una verifica sui livelli e una traduzione.
+Questa sezione viene dalla teoria generale e non è stata verificata
+sul codice di Bottega.
 
 | Che cosa manca                        | Perché serve                                                                                    |
 |---------------------------------------+-------------------------------------------------------------------------------------------------|
-| Famiglie indicizzate nello schema     | Vettori e simili; ~Id~ diventa un sigillo controllato e non più primitivo                       |
 | Costruttori con argomenti funzionali  | Alberi a ramificazione infinita e tipi W                                                        |
 | Verifica sui livelli                  | Bottega ha un modulo dei livelli; se usa polimorfismo di livello, i numerali non bastano        |
 | Traduzione da Bottega                 | Ogni ~data~ genera un blocco ~seal~; ogni pattern matching diventa un ~ind-T~ con il suo motivo |
@@ -708,12 +561,12 @@ sono quelle di Cockx, Devriese e Piessens.
 
 ** Decisioni aperte
 
-- [ ] ~gives~ ed ~entails~, oppure altre due parole
+- [ ] Parametri ripetuti in ogni riga del sigillo, oppure dichiarati
+  una volta nell'intestazione
+- [ ] Parametri espliciti a ogni uso, oppure costruttori controllati
+  contro il tipo atteso come in Pie
 - [ ] ~ind-Id~ oppure ~J~ come nome dell'eliminatore di ~Id~
-- [ ] Giudizi nudi al livello più alto, oppure un comando come
-  ~check-same~
 - [ ] Regola ~lift~, oppure livelli espliciti con il massimo
-- [ ] Regola ~unique~ anche per ~Unit~
 - [ ] Sinopia ammessa nel nucleo, oppure solo negli strati esterni
 
 ** Riferimenti
@@ -722,6 +575,8 @@ Citati a memoria, senza link.
 
 - Friedman e Christiansen, /The Little Typer/, MIT Press, 2018
 - Martin-Löf, /Intuitionistic Type Theory/, Bibliopolis, 1984
+- Nordström, Petersson e Smith, /Programming in Martin-Löf's Type
+  Theory/, Oxford University Press, 1990
 - Dybjer, «Inductive families», 1994
 - Hofmann e Streicher, «The groupoid interpretation of type theory»,
   1998
