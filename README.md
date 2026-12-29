@@ -42,6 +42,8 @@ applicazione.
 (same Nat (plus (succ zero) (succ zero)) (succ (succ zero)))
 ```
 
+Il sito è https://avit-io.github.io/sigillo/.
+
 ## Stato
 
 La specifica del nucleo v0 è in [doc/nucleo.org](doc/nucleo.org). Il
@@ -51,6 +53,7 @@ attorno, in Emacs Lisp senza dipendenze.
 ```
 make                                  # compila lisp/ ed esegue i test
 make check M=tests/esempi.sigillo     # controlla un file, dopo il preludio
+make site OCRA=../ocra                # il sito in _build/site, con Ocra accanto
 ```
 
 Il preludio è [sigillo/prelude.sigillo](sigillo/prelude.sigillo): sette

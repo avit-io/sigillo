@@ -7,7 +7,8 @@
 ;; emacs --batch -Q -L lisp -l tests/sigillo-test.el -f ert-run-tests-batch-and-exit
 ;; (make test, from the repository)
 ;;
-;;   the prelude and the examples   every seal is sealed, every command goes well
+;;   the prelude and the examples   every seal is sealed, every command goes well;
+;;                                  so does the taste that the site shows
 ;;   cases.txt                      what the kernel accepts, what it refuses and why
 ;;   the text                       the seals and the examples of doc/nucleo.org are
 ;;                                  those of the files that are checked
@@ -60,7 +61,17 @@
 (ert-deftest sigillo-examples-check ()
   (pcase-let ((`(,signature . ,answers) (sigillo-test--examples)))
     (should (equal (sigillo-troubles signature answers) nil))
-    (should (= (length answers) 12))))
+    (should (= (length answers) 17))))
+
+(ert-deftest sigillo-taste-checks ()
+  ;; The file the site shows on its first page.
+  (pcase-let ((`(,signature . ,answers)
+               (sigillo-run-all (car (sigillo-prelude))
+                                (sigillo-read-file
+                                 (sigillo-test--file "doc/assaggio.sigillo")))))
+    (should (equal (sigillo-troubles signature answers) nil))
+    (should (equal (seq-map #'car answers)
+                   '(sealed claimed defined same claimed defined)))))
 
 ;;;; cases.txt
 
@@ -94,7 +105,7 @@
   (with-temp-buffer
     (insert-file-contents file)
     (named-let next ((forms nil))
-      (if (re-search-forward "^#\\+begin_src lisp\n" nil t)
+      (if (re-search-forward "^#\\+begin_src scheme\n" nil t)
           (let ((start (point)))
             (re-search-forward "^#\\+end_src")
             (next (append forms
@@ -107,7 +118,7 @@
   (let ((shown (seq-filter (lambda (form) (memq (car-safe form) '(seal claim define)))
                            (sigillo-test--blocks (sigillo-test--file "doc/nucleo.org"))))
         (written (sigillo-test--written)))
-    (should (>= (length shown) 17))
+    (should (>= (length shown) 21))
     (seq-do (lambda (form) (should (member form written))) shown)
     ;; and every seal of the prelude is shown
     (seq-do (lambda (form)

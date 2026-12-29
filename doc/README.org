@@ -1,0 +1,55 @@
+#+title: Sigillo
+#+subtitle: The Little Typer, con le regole di ogni tipo scritte e sigillate
+#+repository: https://github.com/avit-io/sigillo
+
+Un sigillo si metteva in fondo a una carta, o su una pezza di panno,
+dopo che qualcuno l'aveva guardata. Diceva che la cosa era stata
+controllata, e da chi. Da lì in poi chi la riceveva non doveva più
+fidarsi di chi l'aveva fatta: gli bastava il sigillo.
+
+Sigillo è un linguaggio fatto così. È /The Little Typer/ senza la parte
+data per buona: i modi di entrare in un tipo e il modo di uscirne non
+sono incorporati nel linguaggio, sono dichiarati. Una regola è un nome
+con un tipo. Una regola di calcolo è un'uguaglianza tra due espressioni.
+Un tipo riceve il sigillo quando il modo di uscirne è quello che i modi
+di entrarci giustificano.
+
+Incorporati ci sono solo universi, =Pi=, =lam= e applicazione. Non ci
+sono =data=, pattern matching, assioma K, né iniettività dei costruttori
+di tipo. È il fratello teorico e didattico di [[https://avit-io.github.io/bottega/][Bottega]]: piccolo, senza
+dipendenze, pensato per diventare la parte fidata su cui Bottega
+traduce i suoi programmi.
+
+* Un assaggio
+
+Un tipo nuovo con le sue regole, una funzione, un fatto che vale per
+calcolo, e una legge che vale per ogni valore e si dimostra per casi.
+Il file è questo; è un file del repository, e i test lo fanno
+controllare dal nucleo:
+
+#+include: "assaggio.sigillo" src scheme
+
+Le forme sono due, =(claim x A)= e =(same A a b)=. Dentro un =seal= le
+stesse due cambiano parola, perché lì sono date e non dimostrate:
+=intro= ed =elim= sono =claim= con un ruolo, =compute= è =same= con un
+ruolo. Se la riga =elim= non è quella che le =intro= giustificano, o se
+una riga =compute= dice altro, il blocco è rifiutato.
+
+* Provarlo
+
+Serve Emacs, 29 o più recente.
+
+#+begin_src sh
+make                                # compila lisp/ ed esegue i test
+make check M=doc/assaggio.sigillo   # un file si controlla, dopo il preludio
+nix flake check                     # gli stessi, da zero, e questo sito
+#+end_src
+
+* Le pagine
+
+1. [[file:nucleo.org][La specifica]]: la carta, il linguaggio, i sigilli, il preludio, gli
+   esempi, e come è fatto il nucleo in Emacs Lisp.
+
+Nel repository ci sono [[https://github.com/avit-io/sigillo/blob/main/sigillo/prelude.sigillo][il preludio]], sette sigilli e nessuno
+incorporato; [[https://github.com/avit-io/sigillo/blob/main/tests/cases.txt][i casi]], che cosa il nucleo accetta, che cosa rifiuta e
+perché; e [[https://github.com/avit-io/sigillo/tree/main/lisp][il codice]], sette file fidati e quattro attorno.

@@ -30,8 +30,12 @@ must not be, and looks for others like it. When in doubt it refuses.
   code decides something, say it in the text.
 - Documents are in Italian; code, its comments, commits and pull requests in English.
 
+The site is `doc/`, a page a file, as Ocra writes a folder of Org: `README.org` is its first page,
+and its taste, `doc/assaggio.sigillo`, is checked by a test. Code in a page is marked `scheme`, which
+is how Ocra knows to colour it.
+
 Tests: `make test`, which compiles without warnings too. The good parts: `make good-parts`, with
-Sinopia beside this clone or `SINOPIA=…`. Both, and the skills: `nix flake check`. One file:
+Sinopia beside this clone or `SINOPIA=…`. Both, the skills and the site: `nix flake check`. The site alone: `make site`, with Ocra beside this clone. One file:
 `make check M=…`.
 
 The skills named in `.agents/external-skills` come from other repositories: do not edit them here.

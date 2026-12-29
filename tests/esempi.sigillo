@@ -51,3 +51,22 @@
 
 ;; A judgment under a hypothesis is a judgment about a lam.
 (same (-> Nat Nat) (lam (n) (plus zero n)) (lam (n) n))
+
+;; The projections of Sigma are not given: they are two uses of its way out.
+(claim first (Pi (A U) (B (-> A U)) (-> (Sigma A B) A)))
+(define first
+  (lam (A B p)
+    (ind-Sigma A B p
+      (lam (z) A)
+      (lam (a b) a))))
+
+(claim second (Pi (A U) (B (-> A U)) (p (Sigma A B)) (B (first A B p))))
+(define second
+  (lam (A B p)
+    (ind-Sigma A B p
+      (lam (z) (B (first A B z)))
+      (lam (a b) b))))
+
+(same Nat
+  (second Nat (lam (n) Nat) (pair Nat (lam (n) Nat) zero (succ zero)))
+  (succ zero))

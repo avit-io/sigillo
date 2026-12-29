@@ -16,9 +16,26 @@
         "type": "github"
       }
     },
+    "ocra": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797938323,
+        "narHash": "sha256-6/1rUSKWvUAtUqMJarXQdmTxUBl2mOO+MxHKZHNaSIE=",
+        "owner": "avit-io",
+        "repo": "ocra",
+        "rev": "8eb67fb053f25cc79b343761c427745054aa1489",
+        "type": "github"
+      },
+      "original": {
+        "owner": "avit-io",
+        "repo": "ocra",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "nixpkgs": "nixpkgs",
+        "ocra": "ocra",
         "sinopia": "sinopia",
         "taccuino": "taccuino"
       }

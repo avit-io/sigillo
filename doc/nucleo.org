@@ -1,4 +1,5 @@
-#+title: Sigillo: specifica del nucleo (v0)
+#+title: La specifica del nucleo (v0)
+#+nav: La specifica
 #+language: it
 
 * Scopo e confini
@@ -156,7 +157,7 @@ una legge è una riga ~intro~ o ~elim~, un comandamento è una riga
 
 Un sigillo ha un'intestazione e tre tipi di riga.
 
-#+begin_src lisp
+#+begin_src scheme
 (seal Nat U
   (intro zero Nat)
   (intro succ (-> Nat Nat))
@@ -237,7 +238,7 @@ Il preludio v0 contiene sette sigilli: ~Empty~, ~Unit~, ~Sum~,
 ~Sigma~, ~Nat~, ~List~ e ~Id~.  Nessuno è speciale.  Il blocco di
 ~Nat~ è nella sezione precedente.
 
-#+begin_src lisp
+#+begin_src scheme
 (seal Empty U
   (elim ind-Empty
     (Pi (e Empty)
@@ -245,7 +246,7 @@ Il preludio v0 contiene sette sigilli: ~Empty~, ~Unit~, ~Sum~,
       (M e))))
 #+end_src
 
-#+begin_src lisp
+#+begin_src scheme
 (seal Unit U
   (intro star Unit)
   (elim ind-Unit
@@ -258,7 +259,7 @@ Il preludio v0 contiene sette sigilli: ~Empty~, ~Unit~, ~Sum~,
     base))
 #+end_src
 
-#+begin_src lisp
+#+begin_src scheme
 (seal Sum (-> U U U)
   (intro inl (Pi (A U) (B U) (-> A (Sum A B))))
   (intro inr (Pi (A U) (B U) (-> B (Sum A B))))
@@ -280,7 +281,7 @@ Il preludio v0 contiene sette sigilli: ~Empty~, ~Unit~, ~Sum~,
 In ~Sigma~ il secondo parametro è una famiglia, cioè una funzione
 verso un universo: ~(Sigma Nat (lam (n) (Id Nat n n)))~.
 
-#+begin_src lisp
+#+begin_src scheme
 (seal Sigma (Pi (A U) (-> (-> A U) U))
   (intro pair
     (Pi (A U) (B (-> A U)) (a A) (b (B a))
@@ -296,7 +297,7 @@ verso un universo: ~(Sigma Nat (lam (n) (Id Nat n n)))~.
     (both a b)))
 #+end_src
 
-#+begin_src lisp
+#+begin_src scheme
 (seal List (-> U U)
   (intro null (Pi (A U) (List A)))
   (intro cons (Pi (A U) (-> A (List A) (List A))))
@@ -321,7 +322,7 @@ trova.  L'altro estremo è un indice, perché ~refl~ lo sceglie.  Quindi
 l'eliminatore che le introduzioni giustificano è J da un punto: il
 motivo prende l'altro estremo e la prova, e il caso è un solo valore.
 
-#+begin_src lisp
+#+begin_src scheme
 (seal Id (Pi (A U) (-> A A U))
   (intro refl (Pi (A U) (a A) (Id A a a)))
   (elim ind-Id
@@ -342,13 +343,13 @@ non sono incorporate: si definiscono con ~ind-Sigma~, ~ind-Nat~ e
 
 * Esempi
 
-Quattro definizioni mostrano tutto il nucleo: ricorsione, uso di ~Id~,
-induzione ed eliminazione verso un universo.  Sono quelle di
+Cinque esempi mostrano tutto il nucleo: ricorsione, uso di ~Id~,
+induzione, eliminazione verso un universo e le proiezioni di ~Sigma~.  Sono quelle di
 ~tests/esempi.sigillo~, e i test le eseguono.
 
 ** Ricorsione
 
-#+begin_src lisp
+#+begin_src scheme
 (claim plus (-> Nat Nat Nat))
 (define plus
   (lam (m n)
@@ -365,7 +366,7 @@ induzione ed eliminazione verso un universo.  Sono quelle di
 Il motivo di ~ind-Id~ prende l'altro estremo e la prova.  L'unico caso
 copre ~refl~.
 
-#+begin_src lisp
+#+begin_src scheme
 (claim cong-succ
   (Pi (a Nat) (b Nat)
     (-> (Id Nat a b) (Id Nat (succ a) (succ b)))))
@@ -380,7 +381,7 @@ copre ~refl~.
 
 Il caso base vale per calcolo, il passo usa l'ipotesi induttiva.
 
-#+begin_src lisp
+#+begin_src scheme
 (claim plus-zero
   (Pi (n Nat) (Id Nat (plus n zero) n)))
 (define plus-zero
@@ -397,7 +398,7 @@ Il caso base vale per calcolo, il passo usa l'ipotesi induttiva.
 ~(lam (k) U)~ ha tipo ~(-> Nat (U 1))~: è l'unico punto degli esempi
 in cui serve il secondo universo.
 
-#+begin_src lisp
+#+begin_src scheme
 (claim is-zero (-> Nat U))
 (define is-zero
   (lam (n)
@@ -419,6 +420,34 @@ in cui serve il secondo universo.
 La prova trasporta ~star~, che sta in ~(is-zero zero)~, fino a
 ~(is-zero (succ n))~, che per calcolo è ~Empty~.  Che ~zero~ sia
 diverso da ~succ~ è quindi un teorema e non una regola.
+
+** Le proiezioni di Sigma
+
+Le proiezioni non sono date: sono due usi di ~ind-Sigma~.  Il tipo
+della seconda nomina la prima, e il suo motivo anche.
+
+#+begin_src scheme
+(claim first (Pi (A U) (B (-> A U)) (-> (Sigma A B) A)))
+(define first
+  (lam (A B p)
+    (ind-Sigma A B p
+      (lam (z) A)
+      (lam (a b) a))))
+
+(claim second (Pi (A U) (B (-> A U)) (p (Sigma A B)) (B (first A B p))))
+(define second
+  (lam (A B p)
+    (ind-Sigma A B p
+      (lam (z) (B (first A B z)))
+      (lam (a b) b))))
+
+(same Nat
+  (second Nat (lam (n) Nat) (pair Nat (lam (n) Nat) zero (succ zero)))
+  (succ zero))
+#+end_src
+
+Nel caso di ~second~ il valore ~b~ è un ~(B a)~, e il motivo chiede un
+~(B (first A B (pair A B a b)))~: sono lo stesso tipo per calcolo.
 
 * Significato
 
@@ -449,7 +478,7 @@ Il nucleo decide la derivabilità, che è più stretta del significato.
 Un giudizio sotto ipotesi è un giudizio su un ~lam~.  Con ~plus~
 definito per ricorsione sul primo argomento:
 
-#+begin_src lisp
+#+begin_src scheme
 (same (-> Nat Nat) (lam (n) (plus zero n)) (lam (n) n))   ; evidente
 (same (-> Nat Nat) (lam (n) (plus n zero)) (lam (n) n))   ; non evidente
 #+end_src
@@ -465,7 +494,7 @@ il risultato è ancora un'espressione di Sigillo.  La testa di
 un'applicazione resta nuda: il suo tipo è la riga che le ha dato il
 nome.
 
-#+begin_src lisp
+#+begin_src scheme
 (explain (succ zero))
 ;; => (explained (the Nat (succ (the Nat zero))))
 #+end_src
@@ -473,7 +502,7 @@ nome.
 Quando un ~same~ non è evidente, ~explain~ restituisce le due forme
 normali che non combaciano.
 
-#+begin_src lisp
+#+begin_src scheme
 (explain (same (-> Nat Nat) (lam (n) (plus n zero)) (lam (n) n)))
 ;; => (not-same (-> Nat Nat)
 ;;      (lam (n) (ind-Nat n (lam (k) Nat) zero (lam (k ih) (succ ih))))
@@ -488,7 +517,7 @@ riga ~compute~ applica il passo, che è una funzione, e due ~beta~ la
 consumano.  La testa finale è ~succ~, e il suo argomento resta non
 valutato.
 
-#+begin_src lisp
+#+begin_src scheme
 (trace (ind-Nat (succ zero) (lam (k) Nat) zero (lam (k ih) (succ ih))))
 ;; => (traced
 ;;      ((compute ind-Nat succ)

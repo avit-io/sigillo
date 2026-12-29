@@ -1,0 +1,32 @@
+;;; assaggio.sigillo --- un tipo, una funzione, un fatto, una legge
+
+;; un tipo: i modi di entrarci, il modo di uscirne, e che cosa fa l'uscita
+;; su ogni entrata
+(seal Bool U
+  (intro yes Bool)
+  (intro no Bool)
+  (elim ind-Bool
+    (Pi (b Bool)
+        (M (-> Bool (U i)))
+        (when-yes (M yes))
+        (when-no (M no))
+      (M b)))
+  (compute (M yes) (ind-Bool yes M when-yes when-no) when-yes)
+  (compute (M no) (ind-Bool no M when-yes when-no) when-no))
+
+;; una funzione: si esce dal tipo, con un caso per ogni entrata
+(claim not (-> Bool Bool))
+(define not
+  (lam (b) (ind-Bool b (lam (x) Bool) no yes)))
+
+;; un fatto: vale per calcolo
+(same Bool (not (not yes)) yes)
+
+;; una legge: vale per ogni b, e la prova va costruita, per casi
+(claim not-not (Pi (b Bool) (Id Bool (not (not b)) b)))
+(define not-not
+  (lam (b)
+    (ind-Bool b
+      (lam (x) (Id Bool (not (not x)) x))
+      (refl Bool yes)
+      (refl Bool no))))

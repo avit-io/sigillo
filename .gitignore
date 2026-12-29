@@ -1,3 +1,4 @@
 *.elc
+_build/
 .direnv/
 result*
