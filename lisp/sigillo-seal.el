@@ -119,7 +119,7 @@
     (`(seal ,name ,type . ,lines)
      (unless (sigillo-term-name-p name)
        (sigillo-refuse "not a name" name))
-     (sigillo-term-must type)
+     (sigillo-seal--must type)
      (seq-do #'sigillo-seal--line lines)
      block)
     (_ (sigillo-refuse "a seal is written (seal NAME TYPE LINE ...)"))))
@@ -130,12 +130,18 @@
     ((or `(intro ,name ,type) `(elim ,name ,type))
      (unless (sigillo-term-name-p name)
        (sigillo-refuse "not a name" name))
-     (sigillo-term-must type))
+     (sigillo-seal--must type))
     (`(compute ,type ,left ,right)
-     (seq-do #'sigillo-term-must (list type left right))
+     (seq-do #'sigillo-seal--must (list type left right))
      (when (seq-some #'sigillo-seal--levels (list type left right))
        (sigillo-refuse "a level variable is written only in the elim line")))
     (_ (sigillo-refuse "a line of a seal is an intro, an elim or a compute"))))
+
+(defun sigillo-seal--must (term)
+  "TERM, if it can be in a seal: a term with no literal."
+  (when (sigillo-term-literals-p (sigillo-term-must term))
+    (sigillo-refuse "a seal is written with constructors, and not with literals" term))
+  term)
 
 (defun sigillo-seal--lines (word lines)
   "Those of LINES that begin with WORD."

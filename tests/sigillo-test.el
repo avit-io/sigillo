@@ -10,6 +10,7 @@
 ;;   the prelude and the examples   every seal is sealed, every command goes well;
 ;;                                  so does the taste that the site shows
 ;;   cases.txt                      what the kernel accepts, what it refuses and why
+;;   literals                       Emacs gives what the define gives; a text is one text
 ;;   the text                       the seals and the examples of doc/nucleo.org are
 ;;                                  those of the files that are checked
 ;;   around the kernel              the abbreviations come back; a trace ends where
@@ -97,6 +98,58 @@
                                  (sigillo-test--as-expected-p (car tried) (cdr tried)))
                                (seq-map #'sigillo-test--case cases))
                    nil))))
+
+;;;; Literals
+
+(defun sigillo-test--literals (words)
+  "The signature of tests/letterali.sigillo, with the lines of arithmetic if WORDS."
+  (car (sigillo-run-all
+        (car (sigillo-prelude))
+        (seq-remove (lambda (form) (and (not words) (eq (car form) 'arithmetic)))
+                    (sigillo-read-file (sigillo-test--file "tests/letterali.sigillo"))))))
+
+(ert-deftest sigillo-emacs-gives-what-the-define-gives ()
+  ;; The same term, computed by Emacs and by the compute lines of the seal.
+  (let ((fast (sigillo-test--literals t)) (slow (sigillo-test--literals nil))
+        (normal (lambda (signature term)
+                  (sigillo-quote signature nil (sigillo-eval signature nil term)))))
+    (seq-do
+     (lambda (name)
+       (should (eq 'computed (car (sigillo-signature-entry fast name))))
+       (should (eq 'defined (car (sigillo-signature-entry slow name))))
+       (dotimes (m 8)
+         (dotimes (n 8)
+           (let ((term `((,name ,m) ,n)))
+             (should (equal (list term (funcall normal fast term))
+                            (list term (funcall normal slow term))))))))
+     '(plus times minus at-most below equal))))
+
+(ert-deftest sigillo-a-text-is-one-text ()
+  ;; Emacs writes a raw byte in two ways, and a text can carry properties: if they were
+  ;; different texts for one function and not for another, there would be a proof of Empty.
+  (let ((signature (sigillo-test--literals t)))
+    (seq-do (lambda (pair)
+              (should (equal (cdr (sigillo-run signature `(same Text ,@pair))) '(same)))
+              (should (equal (cdr (sigillo-run signature `(same Bool (other ,@pair) false)))
+                             '(same))))
+            (list (list "\300" (string-to-multibyte "\300"))
+                  (list "a" (propertize "a" 'face 'bold))))
+    (dolist (case-fold-search '(t nil))
+      (should (equal (cdr (sigillo-run signature '(same Bool (has "ABC" "b") false))) '(same)))
+      (should (equal (cdr (sigillo-run signature '(same (List Text) (cut "aXbxc" "x")
+                                                        (cons Text "aXb" (cons Text "c" (null Text))))))
+                     '(same))))))
+
+(ert-deftest sigillo-trace-and-explain-read-literals ()
+  (let ((signature (sigillo-test--literals t)))
+    (should (equal (cdr (sigillo-run signature '(trace (plus 2 3)))) '(traced ((emacs plus) 5))))
+    (should (equal (cdr (sigillo-run signature '(trace (ind-Nat 2 (lam (k) Nat) 0 (lam (k ih) k)))))
+                   '(traced ((compute ind-Nat succ)
+                             ((lam (k ih) k) 1 (ind-Nat 1 (lam (k) Nat) 0 (lam (k ih) k))))
+                            (beta ((lam (ih) 1) (ind-Nat 1 (lam (k) Nat) 0 (lam (k ih) k))))
+                            (beta 1))))
+    (should (equal (cdr (sigillo-run signature '(explain (join "a" "b"))))
+                   '(explained (the Text (join (the Text "a") (the Text "b"))))))))
 
 ;;;; The text
 

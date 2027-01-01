@@ -14,6 +14,10 @@
 ;; DEPTH is how many variables are around.  The new variable takes it as its
 ;; level, so it differs from every other.
 ;;
+;; A name that Emacs computes is first compared as it is written.  (times 1000 n) is
+;; (times 1000 n) without a thousand sums.  Only if that does not say that the two are
+;; the same are they unfolded, as they were defined.
+;;
 ;; `sigillo-quote' goes the other way from evaluation: from a value back to a
 ;; term, which is then in normal form.  It is how values are shown.
 
@@ -41,11 +45,37 @@
                        (sigillo-apply signature left new)
                        (sigillo-apply signature right new))))
     (`((spine ,left-head ,left-arguments) (spine ,right-head ,right-arguments))
-     (and (sigillo-same--head-p left-head right-head)
-          (= (length left-arguments) (length right-arguments))
-          (seq-every-p #'identity
-                       (seq-mapn (lambda (one other) (sigillo-same-p signature depth one other))
-                                 left-arguments right-arguments))))
+     (or (and (sigillo-same--head-p left-head right-head)
+              (= (length left-arguments) (length right-arguments))
+              (seq-every-p #'identity
+                           (seq-mapn (lambda (one other)
+                                       (sigillo-same-p signature depth one other))
+                                     left-arguments right-arguments)))
+         (sigillo-same--unfolded-p signature depth left right)))
+    (`((number ,one) (number ,other)) (= one other))
+    (`((text ,one) (text ,other)) (string= one other))
+    ((or `((number ,number) ,(and value `(spine . ,_)))
+         `(,(and value `(spine . ,_)) (number ,number)))
+     (pcase value
+       ;; A successor of something that is not a number yet.
+       ((and `(spine (global ,name) (,argument))
+             (guard (eq name (nth 3 (sigillo-signature-numerals signature)))))
+        (and (> number 0)
+             (sigillo-same-p signature depth `(number ,(1- number)) argument)))
+       (_ (sigillo-same--unfolded-p signature depth left right))))
+    (_ nil)))
+
+(defun sigillo-same--unfolded-p (signature depth left right)
+  "Whether LEFT and RIGHT are the same once unfolded, if one of them can be."
+  (and (or (sigillo-same--computed-p signature left) (sigillo-same--computed-p signature right))
+       (sigillo-same-p signature depth
+                       (sigillo-eval-unfolded signature left)
+                       (sigillo-eval-unfolded signature right))))
+
+(defun sigillo-same--computed-p (signature value)
+  "Whether at the head of VALUE there is a name that Emacs computes."
+  (pcase value
+    (`(spine (global ,name) ,_) (eq 'computed (car (sigillo-signature-entry signature name))))
     (_ nil)))
 
 (defun sigillo-same--applicable-p (value)
@@ -66,6 +96,7 @@
 NAMES are the names of the variables around, the innermost first."
   (pcase-exhaustive value
     (`(universe ,level) `(U ,level))
+    ((or `(number ,literal) `(text ,literal)) literal)
     (`(pi ,x ,domain ,closure)
      (let ((name (sigillo-quote--name signature names x)))
        `(Pi (,name ,(sigillo-quote signature names domain))

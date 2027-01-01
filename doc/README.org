@@ -52,4 +52,4 @@ nix flake check                     # gli stessi, da zero, e questo sito
 
 Nel repository ci sono [[https://github.com/avit-io/sigillo/blob/main/sigillo/prelude.sigillo][il preludio]], sette sigilli e nessuno
 incorporato; [[https://github.com/avit-io/sigillo/blob/main/tests/cases.txt][i casi]], che cosa il nucleo accetta, che cosa rifiuta e
-perché; e [[https://github.com/avit-io/sigillo/tree/main/lisp][il codice]], sette file fidati e quattro attorno.
+perché; e [[https://github.com/avit-io/sigillo/tree/main/lisp][il codice]], nove file fidati e quattro attorno.

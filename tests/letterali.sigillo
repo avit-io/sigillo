@@ -1,0 +1,36 @@
+;;; letterali.sigillo --- numbers and texts that Emacs computes  -*- mode: scheme -*-
+
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
+;; Read after the prelude.  The defines are the ones of any book: Emacs computes them, where it
+;; can, only because they satisfy the equations of the word that is beside them.
+
+(seal Bool U (intro true Bool) (intro false Bool)
+  (elim ind-Bool (Pi (b Bool) (M (-> Bool (U i))) (x (M true)) (y (M false)) (M b)))
+  (compute (M true) (ind-Bool true M x y) x) (compute (M false) (ind-Bool false M x y) y))
+(numerals Nat zero succ)
+(claim plus (-> Nat Nat Nat))
+(define plus (lam (m n) (ind-Nat m (lam (k) Nat) n (lam (k ih) (succ ih)))))
+(claim times (-> Nat Nat Nat))
+(define times (lam (m n) (ind-Nat m (lam (k) Nat) zero (lam (k ih) (plus n ih)))))
+(claim minus (-> Nat Nat Nat))
+(define minus (lam (m n) (ind-Nat n (lam (k) (-> Nat Nat)) (lam (p) p)
+  (lam (q ih p) (ind-Nat p (lam (k) Nat) zero (lam (r ih2) (ih r)))) m)))
+(claim at-most (-> Nat Nat Bool))
+(define at-most (lam (m n) (ind-Nat m (lam (k) (-> Nat Bool)) (lam (p) true)
+  (lam (q ih p) (ind-Nat p (lam (k) Bool) false (lam (r ih2) (ih r)))) n)))
+(claim below (-> Nat Nat Bool))
+(define below (lam (m n) (at-most (succ m) n)))
+(claim equal (-> Nat Nat Bool))
+(define equal (lam (m n) (ind-Nat m (lam (k) (-> Nat Bool))
+  (lam (p) (ind-Nat p (lam (k) Bool) true (lam (r ih2) false)))
+  (lam (q ih p) (ind-Nat p (lam (k) Bool) false (lam (r ih2) (ih r)))) n)))
+
+(arithmetic plus +) (arithmetic times *) (arithmetic minus -)
+(arithmetic at-most <=) (arithmetic below <) (arithmetic equal =)
+
+(texts Text)
+(operation join concat) (operation shown show) (operation size length) (operation part substring)
+(operation has contains true false) (operation other distinct true false)
+(operation cut split (null Text) (cons Text))

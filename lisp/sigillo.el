@@ -12,13 +12,15 @@
 ;;
 ;;   sigillo-term.el         the six forms of a term
 ;;   sigillo-signature.el    what has been said so far
+;;   sigillo-primitive.el    what Emacs computes in place of a term
 ;;   sigillo-eval.el         from a term to its value
 ;;   sigillo-same.el         when two values are the same
 ;;   sigillo-check.el        the rules of the paper: universes, Pi, lam, application
 ;;   sigillo-judge.el        claim, define and same
 ;;   sigillo-seal.el         when the rules of a type agree
+;;   sigillo-literal.el      numbers, texts, and when Emacs may compute
 ;;
-;; Those seven are the kernel: what they accept is what is true here.  The rest
+;; Those nine are the kernel: what they accept is what is true here.  The rest
 ;; stands around them and is trusted with nothing:
 ;;
 ;;   sigillo-surface.el      the five abbreviations, in and out
@@ -29,7 +31,7 @@
 ;; A command takes a signature and gives a signature and an answer.  This is the
 ;; edge: a refusal of the kernel stops here, and becomes an answer.
 ;;
-;;   (claimed NAME)   (defined NAME)   (sealed NAME)
+;;   (claimed NAME)   (defined NAME)   (sealed NAME)   (trusted NAME)
 ;;   (same)           (not-same TYPE LEFT RIGHT)
 ;;   (explained TERM) (traced STEP ...)
 ;;   (refused MESSAGE DETAIL ...)
@@ -45,6 +47,7 @@
 (require 'sigillo-check)
 (require 'sigillo-judge)
 (require 'sigillo-seal)
+(require 'sigillo-literal)
 (require 'sigillo-surface)
 (require 'sigillo-explain)
 (require 'sigillo-trace)
@@ -74,9 +77,17 @@ When the kernel refuses, the signature is as it was."
              `(refused ,(cadr refusal)
                        ,@(seq-map #'sigillo-surface-abbreviate (cddr refusal)))))
       (error
-       (if (string-search "max-lisp-eval-depth" (format "%S" refusal))
+       (if (sigillo--too-deep-p refusal)
            (cons signature '(refused "too deep for Emacs to follow"))
          (signal (car refusal) (cdr refusal)))))))
+
+(defun sigillo--too-deep-p (trouble)
+  "Whether TROUBLE, an error of Emacs, is that it was asked to go too deep.
+It says so in three ways: one for its own code, one for the compiled, and,
+from Emacs 29, with an error that has a name."
+  (or (eq (car trouble) 'excessive-lisp-nesting)
+      (and (stringp (cadr trouble))
+           (string-match-p "max-lisp-eval-depth\\|Bytecode stack overflow" (cadr trouble)))))
 
 (defun sigillo--run (signature command)
   "COMMAND, its terms expanded, in SIGNATURE: (SIGNATURE . ANSWER)."
@@ -94,6 +105,14 @@ When the kernel refuses, the signature is as it was."
                                     (list type left right)))))))
     (`(seal ,name . ,_)
      (cons (sigillo-seal signature command) `(sealed ,name)))
+    (`(numerals ,nat ,zero ,succ)
+     (cons (sigillo-literal-numerals signature nat zero succ) `(trusted ,nat)))
+    (`(arithmetic ,name ,word)
+     (cons (sigillo-literal-arithmetic signature name word) `(trusted ,name)))
+    (`(texts ,name)
+     (cons (sigillo-literal-texts signature name) `(trusted ,name)))
+    (`(operation ,name ,word . ,answers)
+     (cons (sigillo-literal-operation signature name word answers) `(trusted ,name)))
     (`(explain ,(and inner `(same . ,_)))
      (sigillo--run signature inner))
     (`(explain ,term)

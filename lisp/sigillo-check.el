@@ -67,6 +67,16 @@
   (pcase-exhaustive term
     ((pred symbolp) (sigillo-check--name signature context term))
 
+    ;; A literal has the type that the signature gives to all of its kind.
+    ((pred natnump)
+     (pcase (sigillo-signature-numerals signature)
+       (`(numerals ,nat ,_ ,_) (sigillo-eval signature nil nat))
+       (_ (sigillo-refuse "the numbers have no type yet: see numerals" term))))
+    ((pred stringp)
+     (pcase (sigillo-signature-texts signature)
+       (`(texts ,text) (sigillo-eval signature nil text))
+       (_ (sigillo-refuse "the texts have no type yet: see texts" term))))
+
     ;;   ------------------- U
     ;;    (U i) : (U i+1)
     (`(U ,level)
@@ -110,7 +120,8 @@
     (if hypothesis
         (cadr hypothesis)
       (pcase-exhaustive (sigillo-signature-entry signature name)
-        ((or `(defined ,type ,_) `(former ,type) `(constructor ,type ,_))
+        ((or `(defined ,type ,_) `(former ,type) `(constructor ,type ,_)
+             `(computed ,type ,_ ,_ ,_) `(operation ,type ,_ ,_))
          (sigillo-eval signature nil type))
         ;; A promise is not yet a thing: using it would be an axiom, and using it
         ;; in its own definition would be a recursion.

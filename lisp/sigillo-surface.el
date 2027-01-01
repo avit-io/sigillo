@@ -69,6 +69,8 @@ What is not written as a term is left as it is, for the kernel to refuse."
     (`(explain ,(and inner `(same . ,_))) `(explain ,(sigillo-surface-command inner)))
     (`(explain ,term) `(explain ,(sigillo-surface-expand term)))
     (`(trace ,term) `(trace ,(sigillo-surface-expand term)))
+    (`(operation ,name ,word . ,answers)
+     `(operation ,name ,word ,@(seq-map #'sigillo-surface-expand answers)))
     (_ form)))
 
 (defun sigillo-surface--line (line)

@@ -556,9 +556,49 @@ quindi è evidente esattamente quando lo è ~(same U A B)~.  Questa è
 una proprietà del controllo, osservata da fuori, e non un principio
 che i termini possano usare.
 
+* Numeri e testi
+
+Un numero scritto con ~succ~ costa quanto è grande: controllare che
+2500 è 2500 chiede più di quattro secondi, e a diecimila Emacs cade.
+Un testo fatto di costruttori costa anche di più.  Per questo, e solo
+per questo, il nucleo ha due letterali e qualche funzione che calcola
+Emacs.  Finché non si danno questi comandi non c'è nessun letterale.
+
+#+begin_src scheme
+(numerals Nat zero succ)
+(arithmetic plus +)
+(texts Text)
+(operation join concat)
+(operation has contains true false)
+#+end_src
+
+- ~numerals~ :: ~3~ è ~(succ (succ (succ zero)))~, scritto e tenuto più
+  corto.  Il tipo deve essere sigillato con quei due modi di entrare e
+  nessun altro.
+- ~arithmetic~ :: ~plus~ è già definita.  Il nucleo controlla che
+  soddisfi le equazioni della somma, ~(plus zero n)~ è ~n~ e
+  ~(plus (succ m) n)~ è ~(succ (plus m n))~, che per induzione non
+  lasciano altri valori.  Solo allora, su due numeri, calcola Emacs.
+  Una ~define~ che non è la somma è rifiutata.  Le parole sono ~+~,
+  ~-~, ~*~, ~<=~, ~<~ e ~=~.
+- ~texts~ :: Un tipo nuovo, senza via d'uscita: i suoi elementi sono i
+  testi.
+- ~operation~ :: Una funzione nuova sui testi.  Non ha equazioni: è ciò
+  che Emacs dà.  Il suo tipo lo scrive il nucleo, e il risultato è un
+  testo, un numero, una di due risposte o una lista di testi: mai una
+  prova.
+
+I primi due non aggiungono niente a ciò che si può dimostrare: ci si
+fida solo che Emacs sappia fare i conti.  Gli altri due aggiungono un
+tipo e le sue funzioni, e di quelle ci si fida.  Sono tutte in
+~sigillo-primitive.el~.  La risposta a ognuno di questi comandi è
+~(trusted NOME)~, così dalle risposte si legge di che cosa ci si fida.
+
+In un sigillo i letterali non si scrivono: lì si usano i costruttori.
+
 * Il nucleo in Emacs Lisp
 
-Il nucleo sono sette file di ~lisp/~, senza dipendenze oltre Emacs e
+Il nucleo sono nove file di ~lisp/~, senza dipendenze oltre Emacs e
 senza stato globale.  È la condizione perché Bottega possa fidarsene.
 Si leggono in quest'ordine, e ognuno comincia con un commento che
 dice che cosa fa.
@@ -567,11 +607,13 @@ dice che cosa fa.
 |--------------------------+--------------------------------------------------------------|
 | ~sigillo-term.el~        | Le sei forme di un termine; nomi liberi e sostituzione       |
 | ~sigillo-signature.el~   | Ciò che è stato detto finora: ogni nome, il suo tipo         |
+| ~sigillo-primitive.el~   | Le funzioni di Emacs su numeri e testi                       |
 | ~sigillo-eval.el~        | Da un termine al suo valore; le righe ~compute~ che girano   |
 | ~sigillo-same.el~        | Quando due valori sono lo stesso; da un valore a un termine  |
 | ~sigillo-check.el~       | Le regole della carta, una clausola per regola               |
 | ~sigillo-judge.el~       | ~claim~, ~define~ e ~same~                                   |
 | ~sigillo-seal.el~        | Quando le regole di un tipo combaciano                       |
+| ~sigillo-literal.el~     | Numeri e testi, e quando Emacs può calcolare                 |
 
 Attorno al nucleo, senza che gli sia affidato niente:
 
@@ -584,7 +626,8 @@ Attorno al nucleo, senza che gli sia affidato niente:
 
 - Sei forme di termine :: variabile o nome, universo, ~Pi~, ~lam~,
   ~the~, applicazione.  Il nucleo le riceve con le abbreviazioni già
-  espanse, e rifiuta ciò che non ha una di queste forme.
+  espanse, e rifiuta ciò che non ha una di queste forme.  In più ci
+  sono i due letterali, un numero e un testo.
 - Due sole forme che legano :: ~Pi~ e ~lam~.  La sostituzione si scrive
   una volta per queste due.
 - Segnatura come valore :: Nomi con il loro tipo, righe ~compute~ e

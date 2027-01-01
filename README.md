@@ -47,7 +47,7 @@ Il sito è https://avit-io.github.io/sigillo/.
 ## Stato
 
 La specifica del nucleo v0 è in [doc/nucleo.org](doc/nucleo.org). Il
-nucleo è in [lisp/](lisp/README.md): sette file fidati e quattro
+nucleo è in [lisp/](lisp/README.md): nove file fidati e quattro
 attorno, in Emacs Lisp senza dipendenze.
 
 ```

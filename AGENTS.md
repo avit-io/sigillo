@@ -11,7 +11,7 @@ Before changing anything read, whole:
   `.agents/skills/refactoring/SKILL.md` in place of the first.
 - a new kind of value: `.agents/skills/in-and-out/SKILL.md`.
 
-**That what is false has no proof comes before everything else.** The seven files of the kernel
+**That what is false has no proof comes before everything else.** The nine files of the kernel
 are trusted, and nothing looks at what they accept again: the rules of the paper, sameness, the
 schema of the seal. A change there starts from a case in `tests/cases.txt` that is accepted and
 must not be, and looks for others like it. When in doubt it refuses.
@@ -21,7 +21,11 @@ must not be, and looks for others like it. When in doubt it refuses.
   says, and see that it turns red.
 - The kernel depends on Emacs and on nothing else: not on Sinopia, not on `cl-lib`. Sinopia is read
   by `make good-parts` only.
-- Nothing about a type is built in. A new type is a seal in `sigillo/prelude.sigillo` or in a case,
+- Nothing about a type is built in, but for the two literals, numbers and texts, and what Emacs computes
+  on them: `lisp/sigillo-primitive.el` is the whole of it. They are there because a number in successors
+  costs seconds. A define is computed by Emacs only after it satisfied the equations of its word; an
+  operation has none, so a new one needs a reason, and its result is never a type that can be a proof.
+- For all the rest nothing is built in. A new type is a seal in `sigillo/prelude.sigillo` or in a case,
   never a clause in the kernel. The compute lines that run are the ones a seal writes.
 - What is around the kernel is trusted with nothing: the surface, explain, trace, the commands. The
   kernel refuses what is not a term, whoever hands it over.
