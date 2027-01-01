@@ -13,6 +13,7 @@
 ;;   (compute E C)        the eliminator E meets the constructor C, and goes on
 ;;                        to what its compute line says
 ;;   the                  (the A e) becomes e
+;;   (emacs NAME)         a name that Emacs computes, with all its literals
 ;;
 ;; It is lazy: only the head moves.  An argument is touched when an eliminator
 ;; has to see which constructor its target is, and no sooner.  It stops when the
@@ -27,6 +28,8 @@
 
 (require 'sigillo-term)
 (require 'sigillo-signature)
+(require 'sigillo-eval)
+(require 'sigillo-same)
 
 (defun sigillo-trace (signature term limit)
   "The steps of TERM toward a canonical form in SIGNATURE, LIMIT at most.
@@ -50,12 +53,32 @@ Each is (RULE TERM): the rule, and the term it gives."
       (`(the ,_ ,body) (cons 'the (sigillo-term-apply body arguments)))
       ((pred symbolp)
        (pcase (sigillo-signature-entry signature head)
-         (`(defined ,_ ,body)
+         ((and (or `(computed . ,_) `(operation . ,_))
+               (let given (sigillo-trace--by-emacs signature term))
+               (guard given))
+          (cons `(emacs ,head) given))
+         ((or `(defined ,_ ,body) `(computed ,_ ,body ,_ ,_))
           (cons `(unfold ,head) (sigillo-term-apply body arguments)))
          (`(eliminator ,_ ,_ ,rules)
           (sigillo-trace--eliminate signature head rules arguments))
          (_ nil)))
       (_ nil))))
+
+(defun sigillo-trace--by-emacs (signature term)
+  "What Emacs gives for TERM, closed, if it computes it: a term, or nil."
+  (and (not (seq-some (lambda (name) (null (sigillo-signature-entry signature name)))
+                      (sigillo-term-free term)))
+       (let ((given (sigillo-quote signature nil (sigillo-eval signature nil term))))
+         (and (not (eq (car (sigillo-term-spine given)) (car (sigillo-term-spine term))))
+              given))))
+
+(defun sigillo-trace--opened (signature term)
+  "TERM, but for a number, which is the constructor that it stands for."
+  (pcase term
+    ((pred natnump)
+     (pcase-let ((`(numerals ,_ ,zero ,succ) (sigillo-signature-numerals signature)))
+       (if (= term 0) zero (list succ (1- term)))))
+    (_ term)))
 
 (defun sigillo-trace--eliminate (signature eliminator rules arguments)
   "One step of ELIMINATOR, with RULES, applied to ARGUMENTS; or nil."
@@ -65,7 +88,9 @@ Each is (RULE TERM): the rule, and the term it gives."
      (let ((place (seq-position patterns 'con (lambda (pattern word)
                                                 (eq (car pattern) word)))))
        (and (>= (length arguments) (length patterns))
-            (let* ((target (nth place arguments))
+            (let* ((target (sigillo-trace--opened signature (nth place arguments)))
+                   (arguments (append (seq-take arguments place) (list target)
+                                      (seq-drop arguments (1+ place))))
                    (rule (seq-find (lambda (rule)
                                      (eq (car rule) (car (sigillo-term-spine target))))
                                    rules)))

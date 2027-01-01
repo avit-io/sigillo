@@ -5,17 +5,19 @@ commento che dice che cosa fa e perché; si leggono in quest'ordine.
 
 ## Il nucleo
 
-Ciò che questi sette file accettano è ciò che qui è vero.
+Ciò che questi nove file accettano è ciò che qui è vero.
 
 | File | Che cosa fa |
 |---|---|
 | `sigillo-term.el` | le sei forme di un termine; nomi liberi, sostituzione senza cattura |
 | `sigillo-signature.el` | ciò che è stato detto finora: ogni nome, il suo tipo, che cosa è |
+| `sigillo-primitive.el` | le funzioni di Emacs su numeri e testi: tutte, e niente altro |
 | `sigillo-eval.el` | da un termine al suo valore; le righe `compute` che girano |
 | `sigillo-same.el` | quando due valori sono lo stesso, eta compresa; da un valore a un termine |
 | `sigillo-check.el` | le regole della carta: universi, `Pi`, `lam`, applicazione, il livello di un motivo |
 | `sigillo-judge.el` | `claim`, `define` e `same` |
 | `sigillo-seal.el` | quando le regole di un tipo combaciano: lo schema, in sei passi |
+| `sigillo-literal.el` | numeri e testi, e quando Emacs può calcolare al posto di una `define` |
 
 ## Attorno
 
@@ -34,13 +36,17 @@ Tutto è una lista che comincia con la sua parola, e ogni file dice in
 testa quali sono le sue.
 
 - Un termine: un simbolo, `(U n)`, `(Pi (x A) B)`, `(lam (x) e)`,
-  `(the A e)`, `(f a)`.
+  `(the A e)`, `(f a)`; oppure un letterale, `42` o `"testo"`.
 - Un valore: `(universe n)`, `(pi x dominio chiusura)`,
-  `(fun x chiusura)`, `(spine testa argomenti)`.
+  `(fun x chiusura)`, `(spine testa argomenti)`, `(number n)`,
+  `(text stringa)`.
 - Un nome nella segnatura: `(claimed tipo)`, `(defined tipo corpo)`,
   `(former tipo)`, `(constructor tipo tipo-sigillato)`,
-  `(eliminator tipo livello regole)`.
-- Una risposta: `(claimed x)`, `(defined x)`, `(sealed T)`, `(same)`,
+  `(eliminator tipo livello regole)`,
+  `(computed tipo corpo parola risultato)`,
+  `(operation tipo parola risultato)`.
+- Una risposta: `(claimed x)`, `(defined x)`, `(sealed T)`,
+  `(trusted x)`, `(same)`,
   `(not-same A a b)`, `(explained e)`, `(traced passo ...)`,
   `(refused messaggio ...)`.
 

@@ -28,7 +28,7 @@
   (let ((type (sigillo-explain--show signature context
                                      (sigillo-synth signature context term))))
     (pcase-exhaustive term
-      ((pred symbolp) `(the ,type ,term))
+      ((or (pred symbolp) (pred sigillo-term-literal-p)) `(the ,type ,term))
       (`(U ,_) `(the ,type ,term))
       (`(Pi (,x ,domain) ,result)
        `(the ,type

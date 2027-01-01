@@ -12,6 +12,7 @@
 ;;   (lam (x) e)     a function
 ;;   (the A e)       e, with its type A said aloud
 ;;   (f a)           f applied to a
+;;   42  "a text"    a literal, once the signature says what type it has
 ;;
 ;; These are the forms the kernel reads.  The five abbreviations of the surface
 ;; (sigillo-surface.el) are gone by the time a term comes here.
@@ -57,9 +58,26 @@ MESSAGE says why, and DETAILS are the names and terms it is about."
   "Whether OBJECT can be bound: a name, or _ for a variable nobody uses."
   (or (eq object '_) (sigillo-term-name-p object)))
 
+(defun sigillo-term-literal-p (term)
+  "Whether TERM is a number or a text, written as it is."
+  (or (natnump term) (stringp term)))
+
+(defun sigillo-term-literals-p (term)
+  "Whether there is a literal in TERM."
+  (pcase-exhaustive term
+    ((pred symbolp) nil)
+    ((pred sigillo-term-literal-p) t)
+    (`(U ,_) nil)
+    ((or `(Pi (,_ ,one) ,other) `(the ,one ,other))
+     (or (sigillo-term-literals-p one) (sigillo-term-literals-p other)))
+    (`(lam (,_) ,body) (sigillo-term-literals-p body))
+    (`(,function ,argument)
+     (or (sigillo-term-literals-p function) (sigillo-term-literals-p argument)))))
+
 (defun sigillo-term-complaint (term)
   "What is wrong with the shape of TERM, as a string, or nil if it is a term."
   (pcase term
+    ((pred sigillo-term-literal-p) nil)
     ((pred symbolp)
      (and (not (sigillo-term-name-p term)) (format "%S is not a name" term)))
     (`(U ,level)
@@ -122,6 +140,7 @@ A term that is not an application is its own head, with no arguments."
   "The symbols free in TERM: its variables and the names it uses."
   (pcase-exhaustive term
     ((pred symbolp) (list term))
+    ((pred sigillo-term-literal-p) nil)
     (`(U ,_) nil)
     (`(Pi (,x ,domain) ,result)
      (seq-union (sigillo-term-free domain) (remq x (sigillo-term-free result))))
@@ -144,6 +163,7 @@ what comes in is renamed first."
     ((pred symbolp)
      (let ((binding (assq term bindings)))
        (if binding (cdr binding) term)))
+    ((pred sigillo-term-literal-p) term)
     (`(U ,_) term)
     (`(Pi (,x ,domain) ,result)
      (let ((under (sigillo-term--subst-under x result bindings)))
