@@ -58,7 +58,7 @@
 
 (defun sigillo-explain--against (signature context term type)
   "TERM explained, where it was checked against TYPE, a value."
-  (pcase (list term type)
+  (pcase (list term (sigillo-eval-whole type))
     ;; A lam has the type it was checked against, and its body the rest of it.
     (`((lam (,x) ,body) (pi ,_ ,domain ,closure))
      `(the ,(sigillo-explain--show signature context type)

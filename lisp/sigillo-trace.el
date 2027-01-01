@@ -21,7 +21,7 @@
 ;; form, whose parts may still be unevaluated.  It also stops when the head is
 ;; stuck on a variable.
 ;;
-;; The kernel does not use this file: it evaluates all at once, in
+;; The kernel does not use this file: it evaluates values, and not terms, in
 ;; sigillo-eval.el.  That the two agree is a test.
 
 ;;; Code:

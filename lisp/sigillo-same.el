@@ -14,9 +14,9 @@
 ;; DEPTH is how many variables are around.  The new variable takes it as its
 ;; level, so it differs from every other.
 ;;
-;; A name that Emacs computes is first compared as it is written.  (times 1000 n) is
-;; (times 1000 n) without a thousand sums.  Only if that does not say that the two are
-;; the same are they unfolded, as they were defined.
+;; A defined name is first compared as it is written: f of a is f of b, if a is b, and
+;; nobody looks inside f.  Only if that does not say that the two are the same are they
+;; unfolded.  So what two terms share is not computed, however large it would be.
 ;;
 ;; `sigillo-quote' goes the other way from evaluation: from a value back to a
 ;; term, which is then in normal form.  It is how values are shown.
@@ -29,6 +29,27 @@
 
 (defun sigillo-same-p (signature depth left right)
   "Whether the values LEFT and RIGHT are the same, DEPTH variables around."
+  (let ((left (sigillo-eval-arrived left)) (right (sigillo-eval-arrived right)))
+    (or (eq left right)
+        (pcase (list left right)
+          ((and `((folded ,one ,left-arguments ,_) (folded ,other ,right-arguments ,_))
+                (guard (eq one other))
+                (guard (sigillo-same--all-p signature depth left-arguments right-arguments)))
+           t)
+          ((or `((folded . ,_) ,_) `(,_ (folded . ,_)))
+           (sigillo-same--whole-p signature depth
+                                  (sigillo-eval-whole left) (sigillo-eval-whole right)))
+          (_ (sigillo-same--whole-p signature depth left right))))))
+
+(defun sigillo-same--all-p (signature depth left right)
+  "Whether LEFT and RIGHT, lists of values, are the same one by one."
+  (and (= (length left) (length right))
+       (seq-every-p #'identity
+                    (seq-mapn (lambda (one other) (sigillo-same-p signature depth one other))
+                              left right))))
+
+(defun sigillo-same--whole-p (signature depth left right)
+  "Whether LEFT and RIGHT are the same: they have no defined name at the head."
   (pcase (list left right)
     (`((universe ,one) (universe ,other)) (equal one other))
     (`((pi ,x ,left-domain ,left-closure) (pi ,_ ,right-domain ,right-closure))
@@ -45,37 +66,16 @@
                        (sigillo-apply signature left new)
                        (sigillo-apply signature right new))))
     (`((spine ,left-head ,left-arguments) (spine ,right-head ,right-arguments))
-     (or (and (sigillo-same--head-p left-head right-head)
-              (= (length left-arguments) (length right-arguments))
-              (seq-every-p #'identity
-                           (seq-mapn (lambda (one other)
-                                       (sigillo-same-p signature depth one other))
-                                     left-arguments right-arguments)))
-         (sigillo-same--unfolded-p signature depth left right)))
+     (and (sigillo-same--head-p left-head right-head)
+          (sigillo-same--all-p signature depth left-arguments right-arguments)))
     (`((number ,one) (number ,other)) (= one other))
     (`((text ,one) (text ,other)) (string= one other))
-    ((or `((number ,number) ,(and value `(spine . ,_)))
-         `(,(and value `(spine . ,_)) (number ,number)))
-     (pcase value
-       ;; A successor of something that is not a number yet.
-       ((and `(spine (global ,name) (,argument))
-             (guard (eq name (nth 3 (sigillo-signature-numerals signature)))))
-        (and (> number 0)
-             (sigillo-same-p signature depth `(number ,(1- number)) argument)))
-       (_ (sigillo-same--unfolded-p signature depth left right))))
-    (_ nil)))
-
-(defun sigillo-same--unfolded-p (signature depth left right)
-  "Whether LEFT and RIGHT are the same once unfolded, if one of them can be."
-  (and (or (sigillo-same--computed-p signature left) (sigillo-same--computed-p signature right))
-       (sigillo-same-p signature depth
-                       (sigillo-eval-unfolded signature left)
-                       (sigillo-eval-unfolded signature right))))
-
-(defun sigillo-same--computed-p (signature value)
-  "Whether at the head of VALUE there is a name that Emacs computes."
-  (pcase value
-    (`(spine (global ,name) ,_) (eq 'computed (car (sigillo-signature-entry signature name))))
+    ;; A number, and a successor of something: the numbers before them.
+    ((or `((number ,number) (spine (global ,name) (,below)))
+         `((spine (global ,name) (,below)) (number ,number)))
+     (and (> number 0)
+          (eq name (nth 3 (sigillo-signature-numerals signature)))
+          (sigillo-same-p signature depth `(number ,(1- number)) below)))
     (_ nil)))
 
 (defun sigillo-same--applicable-p (value)
@@ -93,23 +93,41 @@
 
 (defun sigillo-quote (signature names value)
   "The normal form of VALUE, as a term.
-NAMES are the names of the variables around, the innermost first."
-  (pcase-exhaustive value
-    (`(universe ,level) `(U ,level))
-    ((or `(number ,literal) `(text ,literal)) literal)
-    (`(pi ,x ,domain ,closure)
-     (let ((name (sigillo-quote--name signature names x)))
-       `(Pi (,name ,(sigillo-quote signature names domain))
-            ,(sigillo-quote--under signature names name closure))))
-    (`(fun ,x ,closure)
-     (let ((name (sigillo-quote--name signature names x)))
-       `(lam (,name) ,(sigillo-quote--under signature names name closure))))
-    (`(spine ,head ,arguments)
-     (sigillo-term-apply
-      (pcase-exhaustive head
-        (`(local ,level ,_) (nth (- (length names) level 1) names))
-        (`(global ,name) name))
-      (seq-map (lambda (argument) (sigillo-quote signature names argument)) arguments)))))
+NAMES are the names of the variables around, the innermost first.  A defined
+name that is stuck on a variable stays as it is written."
+  (let ((value (sigillo-eval-arrived value)) (whole (sigillo-eval-whole value)))
+    (pcase-exhaustive (if (sigillo-quote--stuck-p signature whole) value whole)
+      (`(universe ,level) `(U ,level))
+      ((or `(number ,literal) `(text ,literal)) literal)
+      (`(pi ,x ,domain ,closure)
+       (let ((name (sigillo-quote--name signature names x)))
+         `(Pi (,name ,(sigillo-quote signature names domain))
+              ,(sigillo-quote--under signature names name closure))))
+      (`(fun ,x ,closure)
+       (let ((name (sigillo-quote--name signature names x)))
+         `(lam (,name) ,(sigillo-quote--under signature names name closure))))
+      (`(spine (local ,level ,_) ,arguments)
+       (sigillo-quote--applied signature names (nth (- (length names) level 1) names) arguments))
+      ((or `(spine (global ,name) ,arguments) `(folded ,name ,arguments ,_))
+       (let ((term (sigillo-quote--applied signature names name arguments)))
+         (pcase term
+           ;; The next of a number is a number.
+           ((and `(,(pred (eq (nth 3 (sigillo-signature-numerals signature)))) ,number)
+                 (guard (natnump number)))
+            (1+ number))
+           (_ term)))))))
+
+(defun sigillo-quote--applied (signature names head arguments)
+  "HEAD, a term, applied to the normal forms of ARGUMENTS."
+  (sigillo-term-apply
+   head (seq-map (lambda (argument) (sigillo-quote signature names argument)) arguments)))
+
+(defun sigillo-quote--stuck-p (signature value)
+  "Whether VALUE is stuck: a variable, or a way out, applied."
+  (pcase value
+    (`(spine (local . ,_) ,_) t)
+    (`(spine (global ,name) ,_)
+     (memq (car (sigillo-signature-entry signature name)) '(eliminator operation)))))
 
 (defun sigillo-quote--under (signature names name closure)
   "The normal form of the body of CLOSURE, its variable being called NAME."

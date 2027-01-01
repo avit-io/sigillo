@@ -39,7 +39,8 @@ testa quali sono le sue.
   `(the A e)`, `(f a)`; oppure un letterale, `42` o `"testo"`.
 - Un valore: `(universe n)`, `(pi x dominio chiusura)`,
   `(fun x chiusura)`, `(spine testa argomenti)`, `(number n)`,
-  `(text stringa)`.
+  `(text stringa)`, `(folded nome argomenti thunk)`; e, tra gli
+  argomenti, `(later thunk)`, un valore che si calcola quando si guarda.
 - Un nome nella segnatura: `(claimed tipo)`, `(defined tipo corpo)`,
   `(former tipo)`, `(constructor tipo tipo-sigillato)`,
   `(eliminator tipo livello regole)`,

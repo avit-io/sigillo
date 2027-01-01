@@ -133,7 +133,7 @@
 
 (defun sigillo-check-level (signature context term)
   "The level of the universe that TERM, a type under CONTEXT, is in."
-  (pcase (sigillo-synth signature context term)
+  (pcase (sigillo-eval-whole (sigillo-synth signature context term))
     (`(universe ,level) level)
     (found (sigillo-refuse "not a type" term
                            (sigillo-check--show signature context found)))))
@@ -142,7 +142,7 @@
 
 (defun sigillo-check (signature context term type)
   "See that TERM is a TYPE under CONTEXT, or refuse.  TYPE is a value."
-  (pcase (list term type)
+  (pcase (list term (if (eq (car-safe term) 'lam) (sigillo-eval-whole type) type))
     ;;          x : A |- b : B
     ;;   ----------------------------- lam
     ;;    (lam (x) b) : (Pi (x A) B)
@@ -168,12 +168,12 @@
 
 (defun sigillo-check--fits-p (signature depth found expected)
   "Whether what is a FOUND is also an EXPECTED, both types as values."
-  (pcase (list found expected)
-    ;; lift: a type of a level is also in the levels above.
-    (`((universe ,(and low (pred natnump))) (universe ,(and high (pred natnump))))
-     (<= low high))
-    ;; conv
-    (_ (sigillo-same-p signature depth found expected))))
+  ;; conv
+  (or (sigillo-same-p signature depth found expected)
+      ;; lift: a type of a level is also in the levels above.
+      (pcase (list (sigillo-eval-whole found) (sigillo-eval-whole expected))
+        (`((universe ,(and low (pred natnump))) (universe ,(and high (pred natnump))))
+         (<= low high)))))
 
 ;;;; Applications
 
@@ -194,12 +194,12 @@ checked against, both as values."
   (named-let next ((type type) (arguments arguments) (domains nil))
     (if (null arguments)
         (cons (reverse domains) type)
-      (pcase type
+      (pcase (sigillo-eval-whole type)
         (`(pi ,_ ,domain ,closure)
          (sigillo-check signature context (car arguments) domain)
          (next (sigillo-eval-closure
                 signature closure
-                (sigillo-check--value signature context (car arguments)))
+                (sigillo-eval-later signature (sigillo-context-env context) (car arguments)))
                (cdr arguments)
                (cons domain domains)))
         (_ (sigillo-refuse "applied, and it is not a function"
@@ -221,7 +221,7 @@ checked against, both as values."
 TYPE is its type as written, a term in which LEVEL is the level variable."
   (named-let next ((open (sigillo-eval signature nil type))
                    (rest arguments) (seen nil) (domains nil))
-    (pcase open
+    (pcase (sigillo-eval-whole open)
       (`(pi ,_ ,domain ,closure)
        (cond
         ((null rest)
@@ -238,19 +238,19 @@ TYPE is its type as written, a term in which LEVEL is the level variable."
            (cons (append (reverse domains) (car answer)) (cdr answer))))
         (t
          (sigillo-check signature context (car rest) domain)
-         (let ((value (sigillo-check--value signature context (car rest))))
+         (let ((value (sigillo-eval-later signature (sigillo-context-env context) (car rest))))
            (next (sigillo-eval-closure signature closure value)
                  (cdr rest) (cons value seen) (cons domain domains))))))
       (_ (sigillo-refuse "an eliminator has a motive, and this has none" name)))))
 
 (defun sigillo-check--after (signature type value)
   "What is left of the function type TYPE once it has been given VALUE."
-  (pcase-exhaustive type
+  (pcase-exhaustive (sigillo-eval-whole type)
     (`(pi ,_ ,_ ,closure) (sigillo-eval-closure signature closure value))))
 
 (defun sigillo-check--ends-in-variable-p (signature depth type)
   "Whether TYPE, a value, is a function type that ends in a level variable."
-  (pcase type
+  (pcase (sigillo-eval-whole type)
     (`(universe ,level) (not (natnump level)))
     (`(pi ,x ,_ ,closure)
      (sigillo-check--ends-in-variable-p
@@ -260,7 +260,7 @@ TYPE is its type as written, a term in which LEVEL is the level variable."
 
 (defun sigillo-check--motive-level (signature context motive type)
   "The level of MOTIVE, a term whose type is TYPE with the level left open."
-  (pcase (list motive type)
+  (pcase (list motive (sigillo-eval-whole type))
     ;; Under each lam of the motive, toward its body.
     (`((lam (,x) ,body) (pi ,_ ,domain ,closure))
      (sigillo-check--motive-level
@@ -275,7 +275,7 @@ TYPE is its type as written, a term in which LEVEL is the level variable."
 (defun sigillo-check--last-level (signature context motive type)
   "The level of the universe that TYPE, the type of MOTIVE, ends in."
   (named-let down ((type type) (depth (length context)))
-    (pcase type
+    (pcase (sigillo-eval-whole type)
       (`(universe ,(and level (pred natnump))) level)
       (`(pi ,x ,_ ,closure)
        (down (sigillo-eval-closure signature closure (sigillo-eval-local depth x))
