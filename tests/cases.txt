@@ -1012,3 +1012,366 @@
 (texts Text)
 (operation shown show)
 (same (-> Nat Text) (lam (n) (shown (times 1000000 n))) (lam (n) (shown (times 1000000 n))))")
+
+;;;; What is not needed is not computed
+
+;; Each step of halving reads what is so far twice: written out, a hundred and sixty steps are a tree
+;; of 2^160 leaves. Nobody has to look at it, open or on two numbers.
+("accepts" "(seal Bool U
+  (intro yes Bool)
+  (intro no Bool)
+  (elim if
+    (Pi (b Bool)
+        (P (-> Bool (U level)))
+        (then (P yes))
+        (else (P no))
+      (P b)))
+  (compute (Q no) (if no Q t1 e1) e1)
+  (compute (Q yes) (if yes Q t1 e1) t1))
+(claim not (-> Bool Bool))
+(define not (lam (b) (if b (lam (x) Bool) no yes)))
+(same Bool (not (not yes)) yes)")
+
+;; Two arguments that are themselves in the type.
+("accepts" "(seal Tree U
+  (intro leaf Tree)
+  (intro node (-> Tree Tree Tree))
+  (elim ind-Tree
+    (Pi (t1 Tree)
+        (M (-> Tree (U i)))
+        (base (M leaf))
+        (step (Pi (l Tree) (r Tree) (-> (M l) (M r) (M (node l r)))))
+      (M t1)))
+  (compute (M leaf) (ind-Tree leaf M base step) base)
+  (compute (M (node l r))
+    (ind-Tree (node l r) M base step)
+    (step l r (ind-Tree l M base step) (ind-Tree r M base step))))
+(claim size (-> Tree Nat))
+(define size
+  (lam (x) (ind-Tree x (lam (y) Nat) (succ zero) (lam (l r a b) (succ a)))))
+(same Nat (size (node (node leaf leaf) leaf)) (succ (succ (succ zero))))")
+
+;;;; Seals: what is refused
+
+("rejects" "(seal Nat U (elim ind-Nat2 (Pi (n Nat) (M (-> Nat (U i))) (M n))))" "the name is taken")
+
+("rejects" "(seal Two U
+  (intro one Two)
+  (intro other Unit)
+  (elim ind-Two (Pi (x Two) (M (-> Two (U i))) (a (M one)) (M x)))
+  (compute (M one) (ind-Two one M a) a))" "an intro ends in the type")
+
+;; Not strictly positive: with this, a term of Empty.
+("rejects" "(seal Bad U
+  (intro mk (-> (-> Bad Empty) Bad))
+  (elim ind-Bad
+    (Pi (b Bad)
+        (M (-> Bad (U i)))
+        (c (Pi (f (-> Bad Empty)) (M (mk f))))
+      (M b)))
+  (compute (M (mk f)) (ind-Bad (mk f) M c) (c f)))" "not strictly positively")
+
+;; Strictly positive, but not direct: outside the schema of v0.
+("rejects" "(seal Rose U
+  (intro rose (-> (List Rose) Rose))
+  (elim ind-Rose
+    (Pi (r Rose)
+        (M (-> Rose (U i)))
+        (c (Pi (l (List Rose)) (M (rose l))))
+      (M r)))
+  (compute (M (rose l)) (ind-Rose (rose l) M c) (c l)))" "not strictly positively")
+
+;; A small type that holds any type.
+("rejects" "(seal Box U
+  (intro box (Pi (A U) (-> A Box)))
+  (elim ind-Box
+    (Pi (b Box)
+        (M (-> Box (U i)))
+        (c (Pi (A U) (a A) (M (box A a))))
+      (M b)))
+  (compute (M (box A a)) (ind-Box (box A a) M c) (c A a)))" "too large")
+
+;; A small type indexed by something large.
+("rejects" "(seal Code (-> U U)
+  (intro nat (Code Nat))
+  (elim ind-Code
+    (Pi (A U)
+        (c (Code A))
+        (M (Pi (B U) (-> (Code B) (U i))))
+        (base (M Nat nat))
+      (M A c)))
+  (compute (M Nat nat) (ind-Code Nat nat M base) base))" "too large")
+
+;; The step has lost its induction hypothesis.
+("rejects" "(seal N U
+  (intro z N)
+  (intro s (-> N N))
+  (elim ind-N
+    (Pi (n N)
+        (M (-> N (U i)))
+        (base (M z))
+        (step (Pi (k N) (M (s k))))
+      (M n)))
+  (compute (M z) (ind-N z M base step) base)
+  (compute (M (s k)) (ind-N (s k) M base step) (step k)))" "the elim line is not the eliminator")
+
+;; Only one level: the motive must be free to be at any.
+("rejects" "(seal N U
+  (intro z N)
+  (elim ind-N (Pi (n N) (M (-> N U)) (base (M z)) (M n)))
+  (compute (M z) (ind-N z M base) base))" "ends in (U i)")
+
+;; K: a way out of identity that looks only at loops.
+("rejects" "(seal Eq (Pi (A U) (-> A A U))
+  (intro rfl (Pi (A U) (a A) (Eq A a a)))
+  (elim K
+    (Pi (A U) (a A)
+        (p (Eq A a a))
+        (M (-> (Eq A a a) (U i)))
+        (base (M (rfl A a)))
+      (M p)))
+  (compute (M (rfl A a)) (K A a (rfl A a) M base) base))" "the elim line is not the eliminator")
+
+;; J with both ends free is not what the parameters give: a is a parameter.
+("rejects" "(seal Eq (Pi (A U) (-> A A U))
+  (intro rfl (Pi (A U) (a A) (Eq A a a)))
+  (elim J
+    (Pi (A U) (a A) (b A)
+        (p (Eq A a b))
+        (M (Pi (x A) (y A) (-> (Eq A x y) (U i))))
+        (base (Pi (x A) (M x x (rfl A x))))
+      (M a b p)))
+  (compute (M a a (rfl A a)) (J A a a (rfl A a) M base) (base a)))" "the elim line is not the eliminator")
+
+;; The compute line says something else.
+("rejects" "(seal N U
+  (intro z N)
+  (intro s (-> N N))
+  (elim ind-N
+    (Pi (n N)
+        (M (-> N (U i)))
+        (base (M z))
+        (step (Pi (k N) (-> (M k) (M (s k)))))
+      (M n)))
+  (compute (M z) (ind-N z M base step) base)
+  (compute (M (s k)) (ind-N (s k) M base step) (step k (ind-N z M base step))))" "a compute line is not the one")
+
+("rejects" "(seal N U
+  (intro z N)
+  (intro s (-> N N))
+  (elim ind-N
+    (Pi (n N)
+        (M (-> N (U i)))
+        (base (M z))
+        (step (Pi (k N) (-> (M k) (M (s k)))))
+      (M n)))
+  (compute (M z) (ind-N z M base step) base))" "one compute line for each constructor")
+
+("rejects" "(seal B U
+  (intro y B)
+  (intro n B)
+  (elim ind-B (Pi (b B) (M (-> B (U i))) (c1 (M y)) (c2 (M n)) (M b)))
+  (compute (M y) (ind-B y M c1 c2) c1)
+  (compute (M y) (ind-B y M c1 c2) c1))" "one compute line for each constructor")
+
+;; A level variable that is also a name.
+("rejects" "(seal B U
+  (intro y B)
+  (elim ind-B (Pi (i B) (M (-> B (U i))) (c1 (M y)) (M i)))
+  (compute (M y) (ind-B y M c1) c1))" "a level variable is not also the name")
+
+("rejects" "(seal B U
+  (intro y B)
+  (compute (M y) (ind-B y M c1) c1))" "a seal has one elim line")
+
+;; A refused seal leaves nothing behind.
+("rejects" "(seal B U
+  (intro y B)
+  (compute (M y) (ind-B y M c1) c1))
+(claim b B)" "unknown name")
+
+;;;; Literals, and what Emacs computes
+
+;; There is no literal before its type is said.
+("rejects" "(same Nat 1 (succ zero))" "the numbers have no type yet")
+
+("rejects" "(claim it Nat)
+(define it \"a\")" "the texts have no type yet")
+
+;; A number is the successors it stands for, and nothing else.
+("accepts" "(numerals Nat zero succ)
+(same Nat 2 (succ (succ zero)))
+(same (-> Nat Nat) (lam (n) (succ n)) succ)
+(same Nat 0 zero)")
+
+("rejects" "(numerals Nat zero succ)
+(same Nat 2 (succ zero))" "not-same")
+
+("rejects" "(numerals Nat zero succ)
+(same (-> Nat Nat) (lam (n) (succ n)) (lam (n) 1))" "not-same")
+
+("rejects" "(numerals Nat zero succ)
+(claim u Unit)
+(define u 1)" "expected one type, found another")
+
+;; A compute line sees in a number the constructor it stands for.
+("accepts" "(numerals Nat zero succ)
+(same Nat (ind-Nat 3 (lam (k) Nat) zero (lam (k ih) k)) 2)")
+
+;; The type of the numbers is sealed with a first and a next, and no other way in.
+("rejects" "(seal Three U (intro a Three) (intro b (-> Three Three)) (intro c Three)
+  (elim e (Pi (it Three) (M (-> Three (U i))) (x (M a)) (y (Pi (k Three) (-> (M k) (M (b k))))) (z (M c)) (M it)))
+  (compute (M a) (e a M x y z) x) (compute (M (b k)) (e (b k) M x y z) (y k (e k M x y z))) (compute (M c) (e c M x y z) z))
+(numerals Three a b)" "two ways in")
+
+("rejects" "(numerals Nat succ zero)" "two ways in")
+
+("rejects" "(numerals Unit star star)" "two ways in")
+
+("rejects" "(numerals Nat zero succ)
+(numerals Nat zero succ)
+" "the numbers have a type already")
+
+;; What Emacs computes satisfies the equations of its word. This one is not a sum: it gives m.
+("rejects" "(numerals Nat zero succ)
+(claim plus (-> Nat Nat Nat))
+(define plus (lam (m n) m))
+(arithmetic plus +)" "does not satisfy an equation")
+
+;; A sum is not a difference.
+("rejects" "(numerals Nat zero succ)
+(claim plus (-> Nat Nat Nat))
+(define plus (lam (m n) (ind-Nat m (lam (k) Nat) n (lam (k ih) (succ ih)))))
+(arithmetic plus -)" "does not satisfy an equation")
+
+;; It agrees with the sum on every n, if m is 0 or 1; not on 2.
+("rejects" "(numerals Nat zero succ)
+(claim plus (-> Nat Nat Nat))
+(define plus (lam (m n) (ind-Nat m (lam (k) Nat) n (lam (k ih) (succ ih)))))
+(claim near (-> Nat Nat Nat))
+(define near (lam (m n) (ind-Nat m (lam (k) Nat) n (lam (k ih) (succ n)))))
+(arithmetic near +)" "does not satisfy an equation")
+
+("rejects" "(claim plus (-> Nat Nat Nat))
+(define plus (lam (m n) n))
+(arithmetic plus +)" "the numbers have no type yet")
+
+("rejects" "(numerals Nat zero succ)
+(claim one (-> Nat Nat))
+(define one succ)
+(arithmetic one +)" "not a function of two numbers")
+
+;; What is claimed is not computed: it would be an axiom.
+("rejects" "(numerals Nat zero succ)
+(claim plus (-> Nat Nat Nat))
+(arithmetic plus +)" "is defined before")
+
+;; A product is checked against a sum.
+("rejects" "(numerals Nat zero succ)
+(claim times (-> Nat Nat Nat))
+(define times (lam (m n) 0))
+(arithmetic times *)" "the product comes after the sum")
+
+;; A comparison that answers the other way round is not the comparison.
+("rejects" "(seal Bool U (intro true Bool) (intro false Bool)
+  (elim ind-Bool (Pi (b Bool) (M (-> Bool (U i))) (x (M true)) (y (M false)) (M b)))
+  (compute (M true) (ind-Bool true M x y) x) (compute (M false) (ind-Bool false M x y) y))
+(numerals Nat zero succ)
+(claim plus (-> Nat Nat Nat))
+(define plus (lam (m n) (ind-Nat m (lam (k) Nat) n (lam (k ih) (succ ih)))))
+(claim times (-> Nat Nat Nat))
+(define times (lam (m n) (ind-Nat m (lam (k) Nat) zero (lam (k ih) (plus n ih)))))
+(claim minus (-> Nat Nat Nat))
+(define minus (lam (m n) (ind-Nat n (lam (k) (-> Nat Nat)) (lam (p) p)
+  (lam (q ih p) (ind-Nat p (lam (k) Nat) zero (lam (r ih2) (ih r)))) m)))
+(claim at-most (-> Nat Nat Bool))
+(define at-most (lam (m n) (ind-Nat m (lam (k) (-> Nat Bool)) (lam (p) true)
+  (lam (q ih p) (ind-Nat p (lam (k) Bool) false (lam (r ih2) (ih r)))) n)))
+(claim below (-> Nat Nat Bool))
+(define below (lam (m n) (at-most (succ m) n)))
+(claim equal (-> Nat Nat Bool))
+(define equal (lam (m n) (ind-Nat m (lam (k) (-> Nat Bool))
+  (lam (p) (ind-Nat p (lam (k) Bool) true (lam (r ih2) false)))
+  (lam (q ih p) (ind-Nat p (lam (k) Bool) false (lam (r ih2) (ih r)))) n)))
+(claim above (-> Nat Nat Bool))
+(define above (lam (m n) (at-most n m)))
+(arithmetic above <=)" "does not satisfy an equation")
+
+;; Large numbers, and what is not a number yet.
+("accepts" "(seal Bool U (intro true Bool) (intro false Bool)
+  (elim ind-Bool (Pi (b Bool) (M (-> Bool (U i))) (x (M true)) (y (M false)) (M b)))
+  (compute (M true) (ind-Bool true M x y) x) (compute (M false) (ind-Bool false M x y) y))
+(numerals Nat zero succ)
+(claim plus (-> Nat Nat Nat))
+(define plus (lam (m n) (ind-Nat m (lam (k) Nat) n (lam (k ih) (succ ih)))))
+(claim times (-> Nat Nat Nat))
+(define times (lam (m n) (ind-Nat m (lam (k) Nat) zero (lam (k ih) (plus n ih)))))
+(claim minus (-> Nat Nat Nat))
+(define minus (lam (m n) (ind-Nat n (lam (k) (-> Nat Nat)) (lam (p) p)
+  (lam (q ih p) (ind-Nat p (lam (k) Nat) zero (lam (r ih2) (ih r)))) m)))
+(claim at-most (-> Nat Nat Bool))
+(define at-most (lam (m n) (ind-Nat m (lam (k) (-> Nat Bool)) (lam (p) true)
+  (lam (q ih p) (ind-Nat p (lam (k) Bool) false (lam (r ih2) (ih r)))) n)))
+(claim below (-> Nat Nat Bool))
+(define below (lam (m n) (at-most (succ m) n)))
+(claim equal (-> Nat Nat Bool))
+(define equal (lam (m n) (ind-Nat m (lam (k) (-> Nat Bool))
+  (lam (p) (ind-Nat p (lam (k) Bool) true (lam (r ih2) false)))
+  (lam (q ih p) (ind-Nat p (lam (k) Bool) false (lam (r ih2) (ih r)))) n)))
+(arithmetic plus +) (arithmetic times *) (arithmetic minus -)
+(arithmetic at-most <=) (arithmetic below <) (arithmetic equal =)
+(claim if (Pi (A U) (-> Bool A A A)))
+(define if (lam (A b x y) (ind-Bool b (lam (z) A) x y)))
+(claim two-to (-> Nat Nat))
+(define two-to (lam (n) (ind-Nat n (lam (k) Nat) 1 (lam (k ih) (times 2 ih)))))
+(claim halving (-> Nat Nat Nat Nat Nat))
+(define halving (lam (k n d q) (ind-Nat k (lam (k) (-> Nat Nat))
+  (lam (q) (if Nat (at-most (times (plus q 1) d) n) (plus q 1) q))
+  (lam (k ih q) (ih (if Nat (at-most (times (plus q (two-to (succ k))) d) n) (plus q (two-to (succ k))) q))) q)))
+(claim quotient (-> Nat Nat Nat))
+(define quotient (lam (n d) (if Nat (equal d 0) 0 (halving 160 n d 0))))
+(same (-> Nat Nat Nat) (lam (n d) (quotient n d)) (lam (n d) (if Nat (equal d 0) 0 (halving 160 n d 0))))
+(same Nat (quotient 100 7) 14)")
+
+;; The hypothesis of a case that does not use it is never looked at: ten thousand steps are one.
+("accepts" "(numerals Nat zero succ)
+(same Nat (ind-Nat 10000 (lam (k) Nat) zero (lam (k ih) k)) 9999)")
+
+;; A name is compared as it is written before it is unfolded; but it is unfolded, if that is not enough.
+("accepts" "(claim f (-> Nat Nat))
+(define f (lam (n) (ind-Nat n (lam (k) Nat) zero (lam (k ih) ih))))
+(claim g (-> Nat Nat))
+(define g (lam (n) (ind-Nat n (lam (k) Nat) zero (lam (k ih) ih))))
+(same (-> Nat Nat) f g)
+(same (-> Nat Nat) (lam (n) (f (succ n))) (lam (n) (g n)))
+(same Nat (f (succ zero)) (f zero))")
+
+("rejects" "(claim f (-> Nat Nat))
+(define f (lam (n) (ind-Nat n (lam (k) Nat) zero (lam (k ih) k))))
+(same (-> Nat Nat) (lam (n) (f (succ n))) (lam (n) (f n)))" "not-same")
+
+;; Two names on the same arguments are not the same for that.
+("rejects" "(claim f (-> Nat Nat))
+(define f (lam (n) (ind-Nat n (lam (k) Nat) zero (lam (k ih) k))))
+(claim g (-> Nat Nat))
+(define g (lam (n) (ind-Nat n (lam (k) Nat) zero (lam (k ih) ih))))
+(same (-> Nat Nat) (lam (n) (f n)) (lam (n) (g n)))" "not-same")
+
+;; A type under a name is the type it stands for: a function type, a universe.
+("accepts" "(claim Not (-> U U))
+(define Not (lam (A) (-> A Empty)))
+(claim Small (U 2))
+(define Small (U 1))
+(claim never (Not Empty))
+(define never (lam (e) e))
+(claim twice (Not (Not Unit)))
+(define twice (lam (f) (f star)))
+(claim n Small)
+(define n Nat)
+(claim m n)
+(define m zero)")
+
+("rejects" "(claim Not (-> U U))
+(define Not (lam (A) (-> A Empty)))
+(claim wrong (Not Unit))
+(define wrong (lam (u) u))" "expected one type, found another")

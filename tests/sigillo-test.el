@@ -251,9 +251,11 @@
                                                      (lam (n) (plus n zero))
                                                      (lam (n) n)))))
                    '(not-same (-> Nat Nat)
-                              (lam (n) (ind-Nat n (lam (k) Nat) zero
-                                                (lam (k ih) (succ ih))))
-                              (lam (n) n))))))
+                              (lam (n) (plus n zero))
+                              (lam (n) n))))
+    ;; What is not stuck goes on to its canonical form, also under a name.
+    (should (equal (cdr (sigillo-run signature '(same Nat (plus (succ zero) zero) zero)))
+                   '(not-same Nat (succ zero) zero)))))
 
 ;;;; The host
 

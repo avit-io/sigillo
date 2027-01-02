@@ -505,9 +505,12 @@ normali che non combaciano.
 #+begin_src scheme
 (explain (same (-> Nat Nat) (lam (n) (plus n zero)) (lam (n) n)))
 ;; => (not-same (-> Nat Nat)
-;;      (lam (n) (ind-Nat n (lam (k) Nat) zero (lam (k ih) (succ ih))))
+;;      (lam (n) (plus n zero))
 ;;      (lam (n) n))
 #+end_src
+
+Un nome bloccato su una variabile resta scritto com'è: qui ~plus~ non
+può fare un passo, perché non sa che cosa è ~n~.
 
 ~trace~ elenca i passi di valutazione come coppie ~(regola
 risultato)~ e si ferma alla forma canonica.  Le regole sono ~beta~,
@@ -638,12 +641,18 @@ Attorno al nucleo, senza che gli sia affidato niente:
   sulla carta.  Al confine, in ~sigillo.el~, diventa una risposta
   ~(refused ...)~, e la segnatura resta com'era.
 - Normalizzazione per valutazione :: I valori sono universi, tipi di
-  funzione, funzioni, oppure un nome o una variabile applicati.  Due
-  valori si confrontano dando a entrambi la stessa variabile nuova, ed
-  è anche la regola eta.
-- Due letture delle stesse regole :: Il nucleo valuta tutto in una
-  volta.  ~trace~ valuta in modo pigro, un passo alla volta, sui
-  termini.  Un test tiene che arrivino allo stesso punto.
+  funzione, funzioni, letterali, oppure un nome o una variabile
+  applicati.  Due valori si confrontano dando a entrambi la stessa
+  variabile nuova, ed è anche la regola eta.
+- Valutazione pigra :: Un argomento si calcola quando qualcuno lo
+  guarda, e una volta sola: il ramo che non si prende non si calcola
+  mai.  Un nome definito resta scritto com'è finché non serve vederci
+  dentro, e due nomi uguali su argomenti uguali sono lo stesso senza
+  aprirli.  Per questo una risposta mostra ~(plus n zero)~, e non ciò
+  in cui si srotola.
+- Due letture delle stesse regole :: Il nucleo valuta valori, e ricorda
+  ciò che ha calcolato.  ~trace~ fa un passo alla volta, sui termini, e
+  li mostra.  Un test tiene che arrivino allo stesso punto.
 - Livelli come numerali :: Non c'è polimorfismo di livello fuori dai
   sigilli.  Il livello di un motivo si legge dal suo corpo.
 
